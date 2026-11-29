@@ -313,6 +313,38 @@ function makeTextArea(x, y, width, height, onInput, label) {
     return frame;
 }
 
+// Belief rating. The thumb position is the stored value: 0 is "not at all", 100 is "fully".
+function makeBeliefSlider(x, y, width, height, value, onInput, label) {
+    const frame = el("foreignObject", {
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        class: "belief-slider-frame"
+    });
+    const wrap = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    wrap.className = "belief-slider";
+    const field = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
+    field.type = "range";
+    field.min = "0";
+    field.max = "100";
+    field.step = "1";
+    field.value = String(value);
+    field.className = "belief-slider-input";
+    if (label) field.setAttribute("aria-label", label);
+    field.addEventListener("input", () => onInput(Number(field.value)));
+    const ends = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+    ends.className = "belief-slider-ends";
+    const low = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+    low.textContent = "not at all";
+    const high = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+    high.textContent = "fully";
+    ends.append(low, high);
+    wrap.append(field, ends);
+    frame.appendChild(wrap);
+    return frame;
+}
+
 // Small point token for the Reject button. Drawn directly so the amount stays readable at button size.
 function makeRejectCostIcon(amount) {
     const group = el("g", { class: "reject-cost-icon" });

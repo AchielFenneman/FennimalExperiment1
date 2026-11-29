@@ -1,5 +1,14 @@
 // Directs the session: character creation, partner introduction, instructions, the day between offers, the point total, and the closing questions.
 // Session records are written by DataController in data_storage.js.
+// SKIP_TO=questions opens the final questionnaire without the harvests.
+
+function skipToQuestions() {
+    try {
+        return new URL(window.location.href).searchParams.get("SKIP_TO") === "questions";
+    } catch (error) {
+        return false;
+    }
+}
 
 class IconFactory {
     constructor(playerDoc) {
@@ -374,6 +383,14 @@ class ExperimentController {
                 return;
             }
             await this.dataController.finalizeSession(earlySession);
+            if (skipToQuestions()) {
+                this.prepareSkipCast();
+                await this.showOpenQuestions();
+                const payment = this.dataController.preparePayment();
+                await this.showPaymentReveal(payment);
+                await this.showCompletionCode(payment);
+                return;
+            }
             await this.dataController.ensureTrialOrder();
             this.prepareOfferQueues();
             await this.loadAssets();
@@ -385,6 +402,7 @@ class ExperimentController {
             }
             await this.showPartnerIntro();
             await this.showInstructions();
+            await this.runPracticeBlock();
             const blockCount = StimulusSettings.blocks.length;
             for (let block = 0; block < blockCount; block++) await this.runBlock(block);
             await this.showEnd();
@@ -395,6 +413,17 @@ class ExperimentController {
         } catch (error) {
             console.error(error);
             this.showMessage(error.message || "Something went wrong.");
+        }
+    }
+
+    // A testing shortcut. The questionnaire uses the saved partner when there is one.
+    prepareSkipCast() {
+        if (this.dataController.hasRestoredCast()) {
+            this.dataController.applyCast(this.cast);
+        }
+        if (!this.cast.partner.name) {
+            const names = StimulusSettings.partnerNames[this.cast.partner.gender] || StimulusSettings.partnerNames.female;
+            this.cast.partner.name = names[0];
         }
     }
 
@@ -434,13 +463,13 @@ class ExperimentController {
         this.clearStage();
         const width = GenParam.screen.width;
         const name = this.cast.partner.name;
-        this.stage.appendChild(centerText("Meet " + name, width / 2, 170, 64));
+        this.stage.appendChild(centerText("Meet " + name, width / 2, 120, 64));
 
         const box = el("rect", {
-            x: width / 2 - 220,
-            y: 250,
-            width: 440,
-            height: 520,
+            x: width / 2 - 200,
+            y: 180,
+            width: 400,
+            height: 460,
             rx: 40,
             fill: GenParam.colors.previewBox
         });
@@ -448,11 +477,13 @@ class ExperimentController {
 
         const icon = this.icons.create(this.cast.partner.gender, "front", this.cast.partner.colors);
         this.stage.appendChild(icon);
-        fitInBox(icon, width / 2 - 220, 250, 440, 520, 80);
+        fitInBox(icon, width / 2 - 200, 180, 400, 460, 70);
 
-        this.stage.appendChild(centerText(partnerIntroText(name), width / 2, 840, 40));
+        this.stage.appendChild(centerText(partnerIntroText(name), width / 2, 710, 38));
+        this.stage.appendChild(centerText(partnerRoleText(name), width / 2, 770, 34));
+        this.stage.appendChild(centerText(partnerProlificIdText(), width / 2, 832, 32, "partner-prolific-id"));
         return new Promise((resolve) => {
-            this.stage.appendChild(makeButton("Continue", width / 2, 970, 400, 75, resolve));
+            this.stage.appendChild(makeButton("Continue", width / 2, 960, 400, 75, resolve));
         });
     }
 
@@ -577,13 +608,12 @@ class ExperimentController {
     // One block is one day. The sun advances after every accepted harvest, including one that runs out of time.
     // A rejected offer costs rejectCost points and leaves the sun where it is. The day ends when dayLength harvests have been accepted.
     // Offers come from that day's shuffled set. When rejections empty the set first, the same set is shuffled and started again.
-    // Practice does not spend a step. The first offer explains the icons before the choice opens.
+    // The first offer of the first day explains the icons before the choice opens.
     async runBlock(blockIndex) {
         const block = StimulusSettings.blocks[blockIndex];
         if (!block) throw new Error("Missing settings for day " + (blockIndex + 1));
         const dayLength = block.dayLength;
         if (!(dayLength > 0)) throw new Error("Day length must be at least 1.");
-        if (blockIndex === 0) await this.runPracticeTrial();
         let completed = 0;
         let advance = false;
         let offerIndex = 0;
@@ -730,7 +760,6 @@ class ExperimentController {
         let shownAt = 0;
         let acceptButton;
         let rejectButton;
-        let costIcon;
         const decision = new Promise((resolve) => {
             let chosen = false;
             const choose = (accepted) => {
@@ -748,8 +777,6 @@ class ExperimentController {
             rejectButton = makeButton("Reject", cx + 160, buttonY, 240, 74, () => choose(false));
             offerCard.appendChild(acceptButton);
             offerCard.appendChild(rejectButton);
-            costIcon = makeRejectCostIcon(StimulusSettings.rejectCost);
-            placeButtonIcon(rejectButton, costIcon, 54, 12);
         });
 
         acceptButton.style.pointerEvents = "none";
@@ -761,7 +788,7 @@ class ExperimentController {
                     medal: medal,
                     apples: typeIcon,
                     company: company,
-                    cost: costIcon
+                    reject: rejectButton
                 });
             }
         } finally {
@@ -781,7 +808,7 @@ class ExperimentController {
             { target: targets.medal, text: lines.reward, preferredSide: "up" },
             { target: targets.apples, text: lines.apples, preferredSide: "up" },
             { target: targets.company, text: lines.partner, preferredSide: "up" },
-            { target: targets.cost, text: lines.reject, preferredSide: "up" }
+            { target: targets.reject, text: lines.reject, preferredSide: "up" }
         ];
         for (let i = 0; i < steps.length; i++) await bubble.show(steps[i]);
     }
@@ -799,14 +826,25 @@ class ExperimentController {
         return clone;
     }
 
-    runPracticeTrial() {
-        const practice = StimulusSettings.practiceTrial;
-        if (!practice || practice.enabled === false) return Promise.resolve();
-        return this.runTrial({
-            rewardAmount: practice.rewardAmount,
-            socialCondition: "cooperation-required",
-            practice: true
-        });
+    // Three practice harvests, one per trial type. Not a harvest day, and not on the day clock.
+    async runPracticeBlock() {
+        const practice = StimulusSettings.practiceBlock;
+        if (!practice || practice.enabled === false) return;
+        const trials = practice.trials || [];
+        for (let i = 0; i < trials.length; i++) {
+            const spec = trials[i];
+            if (!StimulusSettings.conditions[spec.socialCondition]) {
+                throw new Error("Practice trial uses an unknown condition: " + spec.socialCondition);
+            }
+            await this.runTrial({
+                rewardAmount: practice.rewardAmount,
+                socialCondition: spec.socialCondition,
+                practice: true,
+                practiceGuide: spec.guide === "brief" ? "brief" : "full"
+            }, {
+                trialIndex: i
+            });
+        }
     }
 
     runTrial(trial, meta) {
@@ -881,35 +919,64 @@ class ExperimentController {
             {
                 id: "generalComments",
                 text: "Do you have any general comments on the experiment?"
+            },
+            {
+                id: "partnerRealBelief",
+                kind: "slider",
+                text: "To what extent did you consider " + name + " to be a real participant?"
             }
         ];
         const responses = {
             partnerHelpful: "",
             cooperationDifference: "",
             instructionsAndTaskClear: "",
-            generalComments: ""
+            generalComments: "",
+            partnerRealBelief: 50
         };
         this.dataController.markQuestionsReached();
 
         const columnW = 1480;
         const columnX = (width - columnW) / 2;
-        const top = 24;
-        const bottom = 908;
-        const bandH = (bottom - top) / questions.length;
+        const top = 20;
+        const bottom = 910;
         const fontSize = 32;
         const leading = 42;
         const fieldGap = 16;
-        const fieldH = bandH - fontSize - fieldGap - 44;
-        questions.forEach((question, index) => {
-            const bandY = top + index * bandH;
-            const fieldY = bandY + bandH - fieldH;
+        const sliderBand = 176;
+        const textCount = questions.filter((question) => question.kind !== "slider").length;
+        const textBand = (bottom - top - sliderBand) / textCount;
+        const fieldH = textBand - fontSize - fieldGap - 44;
+        let bandY = top;
+        questions.forEach((question) => {
             const lines = wrapTextLines(this.stage, question.text, fontSize, columnW, "open-question");
+            if (question.kind === "slider") {
+                const textY = bandY + 24 + fontSize / 2;
+                this.stage.appendChild(leftTextBlock(lines, columnX, textY, fontSize, leading, "open-question"));
+                const textH = 24 + fontSize + (lines.length - 1) * leading;
+                const sliderY = bandY + textH + 12;
+                this.stage.appendChild(makeBeliefSlider(
+                    columnX,
+                    sliderY,
+                    columnW,
+                    Math.max(72, bandY + sliderBand - sliderY),
+                    responses[question.id],
+                    (value) => {
+                        responses[question.id] = value;
+                        this.dataController.recordOpenResponses(responses);
+                    },
+                    question.text
+                ));
+                bandY += sliderBand;
+                return;
+            }
+            const fieldY = bandY + textBand - fieldH;
             const firstCenter = fieldY - fieldGap - fontSize / 2 - (lines.length - 1) * leading;
             this.stage.appendChild(leftTextBlock(lines, columnX, firstCenter, fontSize, leading, "open-question"));
             this.stage.appendChild(makeTextArea(columnX, fieldY, columnW, fieldH, (value) => {
                 responses[question.id] = value;
                 this.dataController.recordOpenResponses(responses);
             }, question.text));
+            bandY += textBand;
         });
 
         let submitted = false;

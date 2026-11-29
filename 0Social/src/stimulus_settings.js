@@ -34,11 +34,23 @@ const StimulusSettings = {
         }
     ],
 
-    // One guided cooperation-required trial, played before the offers of the first block.
-    // It does not spend a step of the day's trial budget. A successful practice adds its reward.
-    practiceTrial: {
+    // Practice is its own block, played after the instructions and before the harvest days.
+    // It is not included in the harvest-day count at the start. A successful practice adds its reward.
+    // The first trial keeps every instruction box. Later trials only point out what changed.
+    // The full script describes cooperation-required, so that trial stays first.
+    practiceBlock: {
         enabled: true,
-        rewardAmount: 10
+        rewardAmount: 10,
+        trials: [
+            { socialCondition: "cooperation-required", guide: "full" },
+            { socialCondition: "cooperation-optional", guide: "brief" },
+            { socialCondition: "alone", guide: "brief" }
+        ]
+    },
+
+    // Stand-in shown on the partner screen for pilots. Swap in a live id later.
+    partnerPilot: {
+        prolificId: "64b7e2a19c0f4d583a6e91c0"
     },
 
     // Taken off the point total each time an offer is rejected. The first offer points this out.
@@ -94,6 +106,14 @@ function partnerIntroText(name) {
     return name + " will be your partner for this experiment";
 }
 
+function partnerRoleText(name) {
+    return name + " is a real participant, playing the role of your partner.";
+}
+
+function partnerProlificIdText() {
+    return "Prolific ID: " + StimulusSettings.partnerPilot.prolificId;
+}
+
 function bonusRateText() {
     const rate = GenParam.bonusExchange;
     return bonusMoneyText(rate.dollars) + " per " + rate.points + " earned points";
@@ -116,7 +136,7 @@ function instructionsParagraphs(blockCount, partner) {
     const pronoun = partner.gender === "female" ? "she" : "he";
     return [
         "Your goal is to earn as many points as possible. You can earn points for each successful harvest. The number of points you collect throughout the experiment determines your bonus - so the more you harvest, the more you get paid. You will earn a bonus of " + bonusRateText() + ".",
-        "The task lasts " + count + " " + dayWord + ". " + during + " you will harvest apples.",
+        "The task lasts " + count + " " + dayWord + ". " + during + " you will harvest apples. You will practice each kind of harvest first. Practice does not count as a harvest day.",
         "Each harvest has to be completed in " + seconds + " " + secondWord + ": this means you need to drag the ladder and pick the apples before the time runs out. If you take longer than " + seconds + " " + secondWord + ", the harvest fails, and you don't earn a reward.",
         partner.name + " will assist you during the harvest. " + subject + " will happily help you whenever " + pronoun + " is available.",
         "Before you accept or reject you will get some information for each offer. Specifically, 3 pieces of information: the amount of points earned for the task, where are the apples, and whether your partner participates in this harvest. " + rejectCostSentence()
@@ -165,15 +185,27 @@ function offerBubbleText(partnerName, trial) {
     };
 }
 
-function practiceBubbleText(partnerName) {
+function practiceBubbleText(partnerName, trial) {
     return {
-        time: "Let's try one practice task. This circle shows the time you have left. If it runs out before you finish, you do not earn the reward.",
+        time: "Let's practice. This circle shows the time you have left. If it runs out before you finish, you do not earn the reward.",
         reward: "This medal is the reward for picking all the apples in time. Those points are added to your total.",
         total: "This is the total points you have earned during the experiment.",
         partner: "This is " + partnerName + ". These apples are up high, so you need " + partnerName + " to pull a branch down before you can reach them.",
         ladder: "First, walk to your ladder with A and D, then hold space to drag it over to the tree.",
-        apples: "Then click each apple to pick it."
+        apples: "Then click each apple to pick it.",
+        difference: practiceDifferenceText(partnerName, trial)
     };
+}
+
+function practiceDifferenceText(partnerName, trial) {
+    const condition = trial && trial.socialCondition;
+    if (condition === "cooperation-optional") {
+        return "This time the apples are in the middle of the tree. You can reach them by climbing the ladder. " + partnerName + " will still take part in this harvest.";
+    }
+    if (condition === "alone") {
+        return "This time a strong wind is blowing, so " + partnerName + " can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.";
+    }
+    return "";
 }
 
 // One copy of the day's offer set, before it is shuffled. Each condition gets

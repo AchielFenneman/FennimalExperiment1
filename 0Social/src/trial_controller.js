@@ -562,15 +562,19 @@ class TrialController {
         window.addEventListener("blur", this.onBlur);
         this.stage.ownerSVGElement.focus();
         if (this.trial.socialCondition !== "alone") this.runPartner().catch((error) => console.error(error));
-        if (this.trial.practice) {
+        if (this.fullPracticeGuide()) {
             this.setClockPaused(true);
             this.showPracticeBubble("ladder");
         }
         this.tick(this.t0);
     }
 
+    fullPracticeGuide() {
+        return !!this.trial.practice && this.trial.practiceGuide !== "brief";
+    }
+
     async guidePractice() {
-        const lines = practiceBubbleText(this.partnerName);
+        const lines = practiceBubbleText(this.partnerName, this.trial);
         const bubble = this.speechBubble();
         const blockKeys = (event) => {
             const key = event.key === " " ? "space" : event.key.toLowerCase();
@@ -580,6 +584,14 @@ class TrialController {
         };
         window.addEventListener("keydown", blockKeys);
         try {
+            if (!this.fullPracticeGuide()) {
+                const alone = this.trial.socialCondition === "alone";
+                const target = alone
+                    ? this.partner.root
+                    : this.apples[Math.floor((this.apples.length - 1) / 2)];
+                await bubble.show({ target: target, text: lines.difference, preferredSide: "up" });
+                return;
+            }
             await bubble.show({ target: this.clock, text: lines.time, preferredSide: "down" });
             if (!this.alive) return;
             await bubble.show({ target: this.medalSpin, text: lines.reward, preferredSide: "down" });
@@ -596,7 +608,7 @@ class TrialController {
     }
 
     showPracticeBubble(step) {
-        const lines = practiceBubbleText(this.partnerName);
+        const lines = practiceBubbleText(this.partnerName, this.trial);
         const action = step === "ladder"
             ? { target: this.playerLadder.group, text: lines.ladder, preferredSide: "up" }
             : {
@@ -1138,7 +1150,7 @@ class TrialController {
         const starting = this.phase !== "pick";
         this.phase = "pick";
         this.apples.forEach((apple) => apple.classList.add("apple-ready"));
-        if (starting && this.trial.practice) this.showPracticeBubble("apples");
+        if (starting && this.fullPracticeGuide()) this.showPracticeBubble("apples");
     }
 
     pickApple(apple, event) {

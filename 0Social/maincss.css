@@ -103,6 +103,83 @@ html, body {
     border-color: #b8860b;
 }
 
+#Experiment_Task_SVG .belief-slider-frame {
+    overflow: visible;
+    pointer-events: auto;
+}
+
+#Experiment_Task_SVG .belief-slider {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    pointer-events: auto;
+    touch-action: auto;
+}
+
+#Experiment_Task_SVG .belief-slider-input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 36px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: auto;
+}
+
+#Experiment_Task_SVG .belief-slider-input:focus {
+    outline: none;
+}
+
+#Experiment_Task_SVG .belief-slider-input::-webkit-slider-runnable-track {
+    height: 12px;
+    border-radius: 999px;
+    background: #ececec;
+    border: 2px solid #d0d0d0;
+}
+
+#Experiment_Task_SVG .belief-slider-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 34px;
+    height: 34px;
+    margin-top: -13px;
+    border-radius: 50%;
+    background: #f4d36a;
+    border: 3px solid #b8860b;
+}
+
+#Experiment_Task_SVG .belief-slider-input::-moz-range-track {
+    height: 12px;
+    border-radius: 999px;
+    background: #ececec;
+    border: 2px solid #d0d0d0;
+}
+
+#Experiment_Task_SVG .belief-slider-input::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #f4d36a;
+    border: 3px solid #b8860b;
+}
+
+#Experiment_Task_SVG .belief-slider-ends {
+    display: flex;
+    justify-content: space-between;
+    color: #1c1c1c;
+    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+
 #Experiment_Task_SVG .completion-code-frame {
     overflow: visible;
     pointer-events: auto;
@@ -132,6 +209,11 @@ html, body {
 .partner-name {
     font-weight: 700;
     pointer-events: none;
+}
+
+.partner-prolific-id {
+    font-weight: 600;
+    letter-spacing: 0.04em;
 }
 
 .speech-bubble-text {

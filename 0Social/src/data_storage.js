@@ -1,20 +1,32 @@
 // Persists the session to Firestore, using the same attempt / claim layout as Fennimals.
 // A refresh of an unfinished Prolific id keeps the character and the offer order, then restarts progress.
 // A finished id is turned away until the claim expires. Add FORCE_NEW_SESSION=1 to the URL to start over.
+// Add SKIP_TO=questions to open the final questionnaire without playing the harvests.
 
 const OPEN_RESPONSE_FIELDS = [
     "partnerHelpful",
     "cooperationDifference",
     "instructionsAndTaskClear",
-    "generalComments"
+    "generalComments",
+    "partnerRealBelief"
 ];
 
 function emptyOpenResponses() {
     const responses = {};
     OPEN_RESPONSE_FIELDS.forEach((field) => {
-        responses[field] = "";
+        responses[field] = field === "partnerRealBelief" ? null : "";
     });
     return responses;
+}
+
+function normalizeOpenResponse(field, value) {
+    if (field === "partnerRealBelief") {
+        if (value == null || value === "") return null;
+        const number = Number(value);
+        if (!isFinite(number)) return null;
+        return Math.max(0, Math.min(100, Math.round(number)));
+    }
+    return value ? String(value) : "";
 }
 
 function detectBrowser() {
@@ -207,7 +219,7 @@ class DataController {
     recordOpenResponses(responses) {
         const next = emptyOpenResponses();
         OPEN_RESPONSE_FIELDS.forEach((field) => {
-            next[field] = responses && responses[field] ? String(responses[field]) : "";
+            next[field] = normalizeOpenResponse(field, responses && responses[field]);
         });
         this.openQuestions = next;
         clearTimeout(this.responseTimer);
