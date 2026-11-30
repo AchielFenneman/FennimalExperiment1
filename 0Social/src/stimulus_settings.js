@@ -15,23 +15,21 @@ const StimulusSettings = {
         high: 20
     },
 
-    // One entry per day. dayLength is how many accepted harvests fill the sun's path.
+    // One entry per day. This pass is four harvest days of 15 accepted trials each.
+    // Practice is a separate block and is not one of these days.
+    // dayLength is how many accepted harvests fill the sun's path.
     // rewardCounts is how often each reward appears for every social condition.
     // The offer set crosses that profile with alone, cooperation-required, and
     // cooperation-optional, so the three trial types are equally common and share
     // the same rewards. That set is shuffled once per day at the start of the experiment.
     // A rejected offer spends a place in the set and does not fill the day. When the
     // set runs out first, it is shuffled again and presented from the start.
+    // One 20, three 10s, and one 5 for each of the three conditions: 15 offers.
     blocks: [
-        {
-            dayLength: 15,
-            // One 20, three 10s, and one 5 for each of the three conditions: 15 offers.
-            rewardCounts: {
-                high: 1,
-                medium: 3,
-                low: 1
-            }
-        }
+        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } },
+        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } },
+        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } },
+        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } }
     ],
 
     // Practice is its own block, played after the instructions and before the harvest days.
