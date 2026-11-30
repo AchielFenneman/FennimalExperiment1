@@ -60,8 +60,8 @@ const StimulusSettings = {
         "cooperation-optional": { apples: "middle_apple", swatch: "#2f9e4f" }
     },
 
-    // Completion code: one word from each list, then the bonus in cents.
-    // HappyCat15 is a bonus of $0.15. The cents keep the code a plain number, as in Fennimals.
+    // Completion code: one word from each list, then the bonus in GBP pence.
+    // HappyCat15 is a bonus of £0.15. The pence stay a plain number, as in Fennimals.
     completionCodeWords: {
         first: ["Happy", "Bright", "Clean", "Soft", "Warm", "Kind", "Sweet"],
         second: ["Cat", "Rabbit", "Owl", "Fox", "Koala", "Frog", "Panda"]
@@ -117,10 +117,11 @@ function bonusRateText() {
     return bonusMoneyText(rate.dollars) + " per " + rate.points + " earned points";
 }
 
-function bonusMoneyText(dollars) {
-    return Number(dollars).toLocaleString("en-US", {
+function bonusMoneyText(amount, currency) {
+    const code = currency || "USD";
+    return Number(amount).toLocaleString(code === "GBP" ? "en-GB" : "en-US", {
         style: "currency",
-        currency: "USD"
+        currency: code
     });
 }
 
@@ -260,9 +261,35 @@ function sameTrialMultiset(left, right) {
     return true;
 }
 
+// Firestore rejects an array inside an array. A day's offers are one array, held
+// on an object, so the block list is an array of objects. Reads also accept the
+// two older shapes: a bare array, and the {values: [...]} wrapper the previous
+// save added on the way into Firestore.
+function dayOfferList(day) {
+    if (Array.isArray(day)) return day;
+    if (day && Array.isArray(day.offers)) return day.offers;
+    if (day && Array.isArray(day.values)) return day.values;
+    return null;
+}
+
+function packDayOffers(offers) {
+    return {
+        offers: (offers || []).map((trial) => ({
+            rewardAmount: trial.rewardAmount,
+            socialCondition: trial.socialCondition
+        }))
+    };
+}
+
+function trialOrderIsPacked(order) {
+    return Array.isArray(order) && order.length > 0 && order.every((day) => {
+        return !!day && !Array.isArray(day) && Array.isArray(day.offers);
+    });
+}
+
 // True when the saved order is one shuffled copy of each day's current set.
 function trialOrderMatchesSettings(order) {
     const blocks = StimulusSettings.blocks;
     if (!Array.isArray(order) || order.length !== blocks.length) return false;
-    return blocks.every((block, index) => sameTrialMultiset(order[index], buildDayTrialSet(block, index + 1)));
+    return blocks.every((block, index) => sameTrialMultiset(dayOfferList(order[index]), buildDayTrialSet(block, index + 1)));
 }

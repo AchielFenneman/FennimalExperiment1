@@ -656,7 +656,7 @@ class ExperimentController {
     // A later pass is a new shuffle of the same set.
     prepareOfferQueues() {
         const assigned = this.dataController.experimentData.trialsByBlock || [];
-        this.offerQueues = assigned.map((trials) => trials.map((trial) => ({
+        this.offerQueues = assigned.map((day) => (dayOfferList(day) || []).map((trial) => ({
             rewardAmount: trial.rewardAmount,
             socialCondition: trial.socialCondition
         })));

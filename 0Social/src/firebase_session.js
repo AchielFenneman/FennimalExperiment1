@@ -25,6 +25,8 @@ const db = getFirestore(app);
 
 // Firestore rejects arrays-of-arrays, undefined, and NaN. JSON.stringify
 // allows all three, so a log can look fine in memory and still fail the write.
+// A nested array is rewritten to {values: [...]} so the save still lands.
+// Callers should not rely on that: build arrays of objects instead.
 function sanitizeForFirestore(value, path, stats) {
     if (value === undefined) return undefined;
     if (typeof value === "number" && !Number.isFinite(value)) return null;
@@ -127,10 +129,11 @@ window.saveToFirebase = async function (collectionName, docId, experimentData) {
     const stats = { nestedArrays: [] };
     const payload = sanitizeForFirestore(experimentData, "", stats);
     if (stats.nestedArrays.length) {
-        console.warn(
-            "Firestore sanitize: wrapped nested arrays at",
-            stats.nestedArrays.slice(0, 12),
-            stats.nestedArrays.length > 12 ? ("… +" + (stats.nestedArrays.length - 12) + " more") : ""
+        console.error(
+            "Firestore cannot store an array inside an array. Wrapped "
+            + stats.nestedArrays.length
+            + " nested array(s) as {values: [...]} at "
+            + stats.nestedArrays.slice(0, 12).join(", ")
         );
     }
     try {

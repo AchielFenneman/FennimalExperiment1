@@ -3,10 +3,13 @@
 const GenParam = {
     screen: { width: 1920, height: 1080 },
 
-    // Cash bonus for collected points. The instructions quote this rate.
+    // Cash bonus for collected points. Participants only ever see this dollar rate.
+    // The completion code's number is dollar cents times gbpPerUsd, rounded to
+    // the nearest penny. 0.80 sits a little above the market rate.
     bonusExchange: {
         dollars: 0.01,
-        points: 10
+        points: 10,
+        gbpPerUsd: 0.80
     },
 
     offerDelayMs: [2000, 2500],

@@ -186,11 +186,17 @@ class DataController {
     }
 
     // Draws each day's offer order once. A refresh keeps that order and restarts progress.
+    // Each day is stored as {offers: [...]}, never as an array inside the block array.
     async ensureTrialOrder() {
-        if (trialOrderMatchesSettings(this.experimentData.trialsByBlock)) return;
-        this.experimentData.trialsByBlock = StimulusSettings.blocks.map((block, index) => {
-            return shuffle(buildDayTrialSet(block, index + 1));
-        });
+        const saved = this.experimentData.trialsByBlock;
+        if (trialOrderMatchesSettings(saved)) {
+            if (trialOrderIsPacked(saved)) return;
+            this.experimentData.trialsByBlock = saved.map((day) => packDayOffers(dayOfferList(day)));
+        } else {
+            this.experimentData.trialsByBlock = StimulusSettings.blocks.map((block, index) => {
+                return packDayOffers(shuffle(buildDayTrialSet(block, index + 1)));
+            });
+        }
         await this.writeSessionClaim(false);
         await this.storeAllData(false);
     }
@@ -233,7 +239,7 @@ class DataController {
         this.storeAllData(false);
     }
 
-    // Called once, after the final questions. The code suffix is the bonus in cents.
+    // Called once, after the final questions. The code suffix is the bonus in GBP pence.
     preparePayment() {
         if (this.experimentData.paymentData && this.experimentData.paymentData.completionCode) {
             return copyValue(this.experimentData.paymentData);
@@ -242,16 +248,21 @@ class DataController {
         const points = this.totalPoints;
         // Rejections can leave the total below zero. The bonus is paid only on points that remain.
         const payablePoints = Math.max(0, points);
-        const cents = Math.round(payablePoints * (rate.dollars / rate.points) * 100);
+        const bonusCents = Math.round(payablePoints * (rate.dollars / rate.points) * 100);
+        if (!(rate.gbpPerUsd > 0)) throw new Error("Missing GBP per USD rate.");
+        const bonusGbpCents = Math.round(bonusCents * rate.gbpPerUsd);
         const words = StimulusSettings.completionCodeWords;
         const word1 = shuffle(words.first)[0];
         const word2 = shuffle(words.second)[0];
         this.experimentData.paymentData = {
             totalPoints: points,
-            bonusDollars: cents / 100,
-            bonusCents: cents,
+            bonusDollars: bonusCents / 100,
+            bonusCents: bonusCents,
+            gbpPerUsd: rate.gbpPerUsd,
+            bonusGbp: bonusGbpCents / 100,
+            bonusGbpCents: bonusGbpCents,
             completionWords: [word1, word2],
-            completionCode: word1 + word2 + cents
+            completionCode: word1 + word2 + bonusGbpCents
         };
         this.recordTimestamp("payment_ready");
         this.storeAllData(false);
