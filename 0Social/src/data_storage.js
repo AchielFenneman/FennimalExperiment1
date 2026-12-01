@@ -2,6 +2,7 @@
 // A refresh of an unfinished Prolific id keeps the character and the offer order, then restarts progress.
 // A finished id is turned away until the claim expires. Add FORCE_NEW_SESSION=1 to the URL to start over.
 // Add SKIP_TO=questions to open the final questionnaire without playing the harvests.
+// Add SKIP_TO=block2 to open day 2 and continue from there.
 
 const OPEN_RESPONSE_FIELDS = [
     "partnerHelpful",
@@ -219,6 +220,7 @@ class DataController {
             socialCondition: entry.socialCondition,
             accepted: accepted,
             decisionTimeMs: entry.decisionTimeMs == null ? null : entry.decisionTimeMs,
+            readyTimeMs: entry.readyTimeMs == null ? null : entry.readyTimeMs,
             completionTimeMs: accepted && entry.completionTimeMs != null ? entry.completionTimeMs : null,
             completedInTime: accepted && entry.completedInTime === true,
             pointsAwarded: pointsAwarded,
@@ -454,3 +456,5 @@ function showStudyCompletedScreen(message) {
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 }
+
+console.log("Ready")

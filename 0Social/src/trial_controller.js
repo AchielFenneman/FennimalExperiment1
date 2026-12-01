@@ -925,8 +925,14 @@ class TrialController {
 
     applyPartnerPacing() {
         const spec = GenParam.partnerControl;
-        const extra = Math.random() < spec.mistakeChance ? spec.mistakeMs : 0;
-        this.partnerMistake = extra ? (Math.random() < 0.5 ? "walk" : "ladder") : null;
+        this.partnerMistake = Math.random() < spec.mistakeChance
+            ? (Math.random() < 0.5 ? "walk" : "ladder")
+            : null;
+        const extra = this.partnerMistake === "ladder"
+            ? spec.ladderMistakeMs
+            : this.partnerMistake === "walk"
+                ? spec.mistakeMs
+                : 0;
         this.partnerScale = (GenParam.partnerSequenceMs - extra) / this.cooperationAnimationMs();
     }
 
@@ -940,24 +946,7 @@ class TrialController {
         else await this.walkTo(this.partner, foot.x, foot.y, partnerSpeed);
         if (!this.alive || this.resolved) return;
 
-        this.partnerLadder.group.classList.add("partner-held");
-        const from = this.partnerLadder.basePoint();
-        const dx = this.partnerTreeBase.x - from.x;
-        const dy = this.partnerTreeBase.y - from.y;
-        const partnerX = this.partner.x;
-        const partnerY = this.partner.y;
-        if (Math.abs(dx) > 1) this.partner.setPose(dx < 0 ? "left" : "right");
-        const ms = this.partnerMs(Math.hypot(dx, dy) / this.speed * 1000);
-        const dragPlan = this.efficient ? null : this.buildControlPlan("drag");
-        await tween(ms, (t) => {
-            const base = this.controlPoint(from.x, from.y, from.x + dx, from.y + dy, t, dragPlan);
-            this.partnerLadder.placeBase(base.x, base.y);
-            const step = this.controlPoint(partnerX, partnerY, partnerX + dx, partnerY + dy, t, dragPlan);
-            this.faceHorizontal(this.partner, step.x);
-            this.partner.setFeet(step.x, step.y);
-        }, () => this.alive && !this.resolved);
-        if (!this.alive || this.resolved) return;
-        if (this.partnerMistake === "ladder") await this.fumbleLadderDrop();
+        await this.dragPartnerLadder();
         if (!this.alive || this.resolved) return;
         this.partnerLadder.placeBase(this.partnerTreeBase.x, this.partnerTreeBase.y);
         this.partner.setFeet(this.partnerTreeBase.x, this.partnerTreeBase.y);
@@ -1455,43 +1444,73 @@ class TrialController {
         }, () => this.alive && !this.resolved);
     }
 
-    async fumbleLadderDrop() {
-        const ms = GenParam.partnerControl.mistakeMs;
-        const tree = this.partnerTreeBase;
-        const back = Math.sign(this.partnerLadderHome.x - tree.x) || 1;
-        const slip = back * uniform(18, 30);
-        const tilt = back * uniform(14, 22);
-        this.partnerLadder.group.classList.remove("partner-held");
-        const px = this.partner.x;
-        const py = this.partner.y;
-        await tween(ms * 0.4, (t) => {
-            const eased = t * t;
-            this.placeLadderTilt(tree.x + slip * eased, tree.y, tilt * eased);
-            this.partner.setFeet(px + slip * 0.45 * eased, py);
-            this.faceHorizontal(this.partner, this.partner.x + back);
-        }, () => this.alive && !this.resolved);
-        if (!this.alive || this.resolved) return;
-        await wait(ms * 0.18);
-        if (!this.alive || this.resolved) return;
+    // Drag from wherever the ladder is now to the tree. A ladder mistake splits
+    // this in the middle: the ladder stays, the partner walks on, then comes back.
+    async dragPartnerLadder() {
         this.partnerLadder.group.classList.add("partner-held");
-        const fromX = tree.x + slip;
-        const fromPx = this.partner.x;
-        await tween(ms * 0.42, (t) => {
-            const eased = 1 - (1 - t) * (1 - t);
-            this.placeLadderTilt(lerp(fromX, tree.x, eased), tree.y, lerp(tilt, 0, eased));
-            this.partner.setFeet(lerp(fromPx, tree.x, eased), py);
-            this.faceHorizontal(this.partner, tree.x);
-        }, () => this.alive && !this.resolved);
-        this.placeLadderTilt(tree.x, tree.y, 0);
+        const origin = this.partnerLadder.basePoint();
+        const goal = { x: this.partnerTreeBase.x, y: this.partnerTreeBase.y };
+        const full = Math.hypot(goal.x - origin.x, goal.y - origin.y);
+        const fullMs = this.partnerMs(full / this.speed * 1000);
+        const dragPlan = this.efficient ? null : this.buildControlPlan("drag");
+        const partnerX = this.partner.x;
+        const partnerY = this.partner.y;
+        if (Math.abs(goal.x - origin.x) > 1) this.partner.setPose(goal.x < origin.x ? "left" : "right");
+
+        const slide = (fromU, toU) => {
+            const span = Math.max(0, toU - fromU);
+            return tween(fullMs * span, (t) => {
+                const u = fromU + span * t;
+                const base = this.controlPoint(origin.x, origin.y, goal.x, goal.y, u, dragPlan);
+                this.partnerLadder.placeBase(base.x, base.y);
+                const step = this.controlPoint(
+                    partnerX,
+                    partnerY,
+                    partnerX + (goal.x - origin.x),
+                    partnerY + (goal.y - origin.y),
+                    u,
+                    dragPlan
+                );
+                this.faceHorizontal(this.partner, step.x);
+                this.partner.setFeet(step.x, step.y);
+            }, () => this.alive && !this.resolved);
+        };
+
+        if (this.partnerMistake !== "ladder") {
+            await slide(0, 1);
+            return;
+        }
+        const at = uniform(0.38, 0.55);
+        await slide(0, at);
+        if (!this.alive || this.resolved) return;
+        await this.leaveLadderAndReturn();
+        if (!this.alive || this.resolved) return;
+        await slide(at, 1);
     }
 
-    placeLadderTilt(x, y, angle) {
-        const rig = this.partnerLadder;
-        rig.originX = x - rig.base.x;
-        rig.originY = y - rig.base.y;
-        let transform = "translate(" + rig.originX + " " + rig.originY + ")";
-        if (angle) transform += " rotate(" + angle + " " + rig.base.x + " " + rig.base.y + ")";
-        rig.group.setAttribute("transform", transform);
+    // The ladder stops. The partner keeps walking for a second, then walks back
+    // and picks it up. The two halves share ladderMistakeMs, which the pacing
+    // already removed from the rest of the sequence.
+    async leaveLadderAndReturn() {
+        const half = GenParam.partnerControl.ladderMistakeMs / 2;
+        const fromX = this.partner.x;
+        const fromY = this.partner.y;
+        this.partnerLadder.group.classList.remove("partner-held");
+        const dir = Math.sign(this.partnerTreeBase.x - fromX) || 1;
+        const room = dir > 0 ? this.maxX - fromX : fromX - this.minX;
+        const travel = Math.min(this.speed * (half / 1000), Math.max(0, room - 6));
+        const aheadX = fromX + dir * travel;
+        const walkMs = travel / this.speed * 1000;
+        await this.walkTo(this.partner, aheadX, fromY, this.speed);
+        if (!this.alive || this.resolved) return;
+        if (half - walkMs > 30) await wait(half - walkMs);
+        if (!this.alive || this.resolved) return;
+        await this.walkTo(this.partner, fromX, fromY, this.speed);
+        if (!this.alive || this.resolved) return;
+        if (half - walkMs > 30) await wait(half - walkMs);
+        if (!this.alive || this.resolved) return;
+        this.partner.setFeet(fromX, fromY);
+        this.partnerLadder.group.classList.add("partner-held");
     }
 
     async walkTo(actor, x, y, speed) {
@@ -1719,7 +1738,7 @@ class TrialController {
             }, () => this.alive);
         }
         spawnSparkles(this.root, centerX, centerY);
-        await tween(240, (t) => {
+        await tween(160, (t) => {
             const scale = 3 * (1 + 0.16 * Math.sin(t * Math.PI));
             this.medalSpin.setAttribute("transform", "translate(" + centerX + " " + centerY + ") scale(" + scale + ")");
         }, () => this.alive);

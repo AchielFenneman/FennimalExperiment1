@@ -414,6 +414,24 @@ html, body {
     animation: ladder-pulse 0.7s ease-in-out infinite;
 }
 
+.offer-partner {
+    animation: offer-partner-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes offer-partner-shimmer {
+    0%, 100% {
+        filter:
+            drop-shadow(0 0 1px #2a2a2a)
+            drop-shadow(0 0 3px rgba(240, 180, 40, 0.25));
+    }
+    50% {
+        filter:
+            drop-shadow(0 0 1px #2a2a2a)
+            drop-shadow(0 0 6px #fff6c2)
+            drop-shadow(0 0 14px #e2a31a);
+    }
+}
+
 .support-flash {
     animation: support-flash 0.7s ease-out;
 }
@@ -450,7 +468,8 @@ html, body {
     pointer-events: none;
 }
 
-.key-hint .key-cap-button {
+.key-hint .key-cap-button,
+.ready-space {
     pointer-events: auto;
     cursor: pointer;
     touch-action: none;

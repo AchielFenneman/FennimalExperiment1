@@ -15,8 +15,7 @@ const StimulusSettings = {
         lowest: 4,
         low: 6,
         medium: 8,
-        high: 10,
-        highest: 15
+        high: 10
     },
 
     // One entry per day. The first day is helping: the partner accepts or rejects,
@@ -28,19 +27,19 @@ const StimulusSettings = {
     // cooperation-required, and cooperation-optional.
     // A rejected offer spends a place in the set and does not fill the day. When the
     // set runs out first, it is shuffled again and presented from the start.
-    // Helping day: one of each magnitude for support_low and support_high (10 offers),
+    // Helping day: one of each magnitude for support_low and support_high (8 offers),
     // plus windStandCount stand-still wind trials. dayLength is accepted harvests.
-    // Harvest day: one of each magnitude for each of the three conditions, so 15 offers.
+    // Harvest day: one of each magnitude for each of the three conditions, so 12 offers.
     blocks: [
         {
             blockType: "support",
-            dayLength: 13,
+            dayLength: 11,
             socialConditions: ["support_low", "support_high"],
-            rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1, highest: 1 },
+            rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 },
             windStandCount: 3
         },
-        { blockType: "picker", dayLength: 15, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1, highest: 1 } },
-        { blockType: "picker", dayLength: 15, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1, highest: 1 } }
+        { blockType: "picker", dayLength: 12, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
+        { blockType: "picker", dayLength: 12, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } }
     ],
 
     // Practice with the COMPUTER stand-in, before the days. A success adds its reward.
@@ -85,7 +84,7 @@ const StimulusSettings = {
     },
 
     // Hidden helping-day offers. The partner accepts when the reward is at least this.
-    // 4 and 6 are rejected. 8, 10, and 15 are accepted.
+    // 4 and 6 are rejected. 8 and 10 are accepted.
     supportPartnerAcceptAtOrAbove: 8,
     // Fixed points on every accepted helping trial, including wind and a harvest
     // that runs out of time. The offer magnitude still decides whether the partner

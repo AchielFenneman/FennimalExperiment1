@@ -1,12 +1,27 @@
 // Directs the session: character creation, instructions, computer practice, partner matching, the days, and the closing questions.
 // Session records are written by DataController in data_storage.js.
 // SKIP_TO=questions opens the final questionnaire without the harvests.
+// SKIP_TO=block2 opens day 2 and continues from there. block1 and block3 work the same way.
 
 function skipToQuestions() {
     try {
         return new URL(window.location.href).searchParams.get("SKIP_TO") === "questions";
     } catch (error) {
         return false;
+    }
+}
+
+// 0-based block index, or null when the URL is a normal session.
+function skipBlockIndex() {
+    try {
+        const value = new URL(window.location.href).searchParams.get("SKIP_TO") || "";
+        const match = /^block([1-9])$/.exec(value);
+        if (!match) return null;
+        const index = Number(match[1]) - 1;
+        if (!StimulusSettings.blocks[index]) return null;
+        return index;
+    } catch (error) {
+        return null;
     }
 }
 
@@ -418,20 +433,41 @@ class ExperimentController {
             if (this.dataController.hasRestoredCast()) {
                 this.dataController.applyCast(this.cast);
             }
-            if (!this.cast.player.name) {
-                await this.showCharacterCreation();
-                await this.dataController.lockCast(this.cast);
+            const startBlock = skipBlockIndex();
+            if (startBlock != null) {
+                this.prepareBlockSkipCast();
+                this.scoreEnabled = true;
+                this.dayClockExplained = true;
+                this.pickerOfferExplained = true;
+            } else {
+                if (!this.cast.player.name) {
+                    await this.showCharacterCreation();
+                    await this.dataController.lockCast(this.cast);
+                }
+                await this.showTaskInstructions();
+                this.dataController.recordTimestamp("instructions_ended");
+                this.dataController.storeAllData(false);
+                await this.runPracticeBlock();
+                this.dataController.recordTimestamp("practice_ended");
+                this.dataController.storeAllData(false);
+                await this.showPartnerMatch();
+                await this.showPartnerIntro();
             }
-            await this.showTaskInstructions();
-            await this.runPracticeBlock();
-            await this.showPartnerMatch();
-            await this.showPartnerIntro();
             const blockCount = StimulusSettings.blocks.length;
-            for (let block = 0; block < blockCount; block++) {
+            for (let block = startBlock == null ? 0 : startBlock; block < blockCount; block++) {
+                // Whole seconds, same clock as the other session stamps. The interval
+                // includes the role page, the opening Ready screen, every offer, and
+                // the sunset. instructions_ended and practice_ended sit before block 1,
+                // with the partner match and introduction between practice and day 1.
+                const dayNumber = block + 1;
+                this.dataController.recordTimestamp("block_" + dayNumber + "_started");
+                this.dataController.storeAllData(false);
                 await this.showBlockRole(block);
                 if (block === 0) this.scoreEnabled = true;
                 await this.showReadyScreen(GenParam.readyIntroPartnerMs);
                 await this.runBlock(block);
+                this.dataController.recordTimestamp("block_" + dayNumber + "_ended");
+                this.dataController.storeAllData(false);
             }
             await this.showEnd();
             await this.showOpenQuestions();
@@ -441,6 +477,31 @@ class ExperimentController {
         } catch (error) {
             console.error(error);
             this.showMessage(error.message || "Something went wrong.");
+        }
+    }
+
+    // Testing shortcut for SKIP_TO=blockN. Reuses a saved cast, and otherwise
+    // fills two preset characters so the day can start without the icon screen.
+    prepareBlockSkipCast() {
+        this.prepareSkipCast();
+        const presets = StimulusSettings.characterPresets;
+        const paint = (person, choices) => {
+            if (person.colors && person.colors.skin) return;
+            person.gender = presets.type.options[choices.type];
+            person.colors = Object.assign(
+                {
+                    skin: presets.skin_color.options[choices.skin_color],
+                    hair: presets.hair_color.options[choices.hair_color]
+                },
+                presets.outfit.options[choices.outfit]
+            );
+        };
+        paint(this.cast.player, { type: "female", skin_color: "C", hair_color: "C", outfit: "A" });
+        paint(this.cast.partner, { type: "male", skin_color: "B", hair_color: "A", outfit: "D" });
+        if (!this.cast.player.name) this.cast.player.name = "Alex";
+        if (!this.cast.partner.name) {
+            const names = StimulusSettings.partnerNames[this.cast.partner.gender] || StimulusSettings.partnerNames.male;
+            this.cast.partner.name = names[0];
         }
     }
 
@@ -815,16 +876,17 @@ class ExperimentController {
     }
 
     // Player on the left, partner on the right. The partner's check is timed from when
-    // this screen appears, so a slow Ready press can find the partner already set.
-    // The button leaves once it is pressed. Once both checks are up, the screen waits and then continues.
+    // this screen appears, so a slow space press can find the partner already set.
+    // The space key stays down once it is pressed. Once both checks are up, the screen waits and then continues.
+    // Resolves with the participant's wait in milliseconds, from this screen appearing until they start.
+    // That wait excludes the partner's check and the short beat after both are ready.
     showReadyScreen(delayRange) {
         this.clearStage();
         this.refreshScore();
         const width = GenParam.screen.width;
         this.stage.appendChild(centerText("Waiting to start", width / 2, 148, 52));
-        const caption = centerText("Click on the button to start the trial", width / 2, 214, 36, "ready-caption");
+        const caption = centerText("Press space to start the harvest", width / 2, 214, 36, "ready-caption");
         this.stage.appendChild(caption);
-        const buttonY = 300;
 
         const slots = [width / 2 - 340, width / 2 + 340].map((x) => {
             const slot = el("g");
@@ -843,6 +905,15 @@ class ExperimentController {
             placeByHeight(icon, person.x, 700, 300);
         });
 
+        const key = makeKeyCap("SPACE", width / 2, 312, 280, 84, 34);
+        key.classList.add("ready-space");
+        key.setAttribute("role", "button");
+        key.setAttribute("aria-label", "Space");
+        this.stage.appendChild(key);
+        const svg = this.stage.ownerSVGElement;
+        if (svg) svg.focus({ preventScroll: true });
+        const shownAt = performance.now();
+
         const swapToCheck = (slot) => {
             slot.replaceChildren(makeReadyCheck());
         };
@@ -851,25 +922,48 @@ class ExperimentController {
             let playerReady = false;
             let partnerReady = false;
             let finishing = false;
+            let listening = true;
+            let readyTimeMs = null;
+            const stopListening = () => {
+                if (!listening) return;
+                listening = false;
+                window.removeEventListener("keydown", onKeyDown);
+                key.removeEventListener("pointerdown", onPointer);
+            };
             const finish = () => {
                 if (finishing || !playerReady || !partnerReady) return;
                 finishing = true;
-                wait(GenParam.readySettleMs).then(resolve);
+                stopListening();
+                wait(GenParam.readySettleMs).then(() => resolve(readyTimeMs));
+            };
+            const markReady = () => {
+                if (playerReady) return;
+                playerReady = true;
+                readyTimeMs = Math.round(performance.now() - shownAt);
+                setKeyCapPressed(key, true);
+                stopListening();
+                if (!partnerReady) caption.textContent = "Waiting for " + this.cast.partner.name + " to start";
+                swapToCheck(slots[0]);
+                finish();
+            };
+            const onKeyDown = (event) => {
+                if (event.repeat) return;
+                if (event.key !== " " && event.code !== "Space") return;
+                event.preventDefault();
+                markReady();
+            };
+            const onPointer = (event) => {
+                if (event.pointerType === "mouse" && event.button !== 0) return;
+                event.preventDefault();
+                markReady();
             };
             wait(uniform(delayRange[0], delayRange[1])).then(() => {
                 swapToCheck(slots[1]);
                 partnerReady = true;
                 finish();
             });
-            const button = makeButton("Ready!", width / 2, buttonY, 400, 75, () => {
-                if (playerReady) return;
-                playerReady = true;
-                button.remove();
-                if (!partnerReady) caption.textContent = "Waiting for " + this.cast.partner.name + " to start";
-                swapToCheck(slots[0]);
-                finish();
-            });
-            this.stage.appendChild(button);
+            window.addEventListener("keydown", onKeyDown);
+            key.addEventListener("pointerdown", onPointer);
         });
     }
 
@@ -968,6 +1062,7 @@ class ExperimentController {
                     socialCondition: trial.socialCondition,
                     accepted: false,
                     decisionTimeMs: meta.decisionTimeMs,
+                    readyTimeMs: null,
                     completionTimeMs: null,
                     completedInTime: false,
                     blockIndex: meta.blockIndex,
@@ -980,7 +1075,7 @@ class ExperimentController {
                 }
                 continue;
             }
-            await this.showReadyScreen(GenParam.readyPartnerMs);
+            meta.readyTimeMs = await this.showReadyScreen(GenParam.readyPartnerMs);
             await this.runTrial(trial, meta);
             completed += 1;
             advance = true;
@@ -1091,8 +1186,9 @@ class ExperimentController {
             placeByHeight(company, treeX + 168, cy, 108);
         } else {
             company = this.icons.create(actor.gender, "front", actor.colors);
+            company.classList.add("offer-partner");
             offerCard.appendChild(company);
-            placeByHeight(company, treeX + 128, cy + 10, 180);
+            placeByHeight(company, treeX + 148, cy + 6, 220);
         }
 
         let shownAt = 0;
@@ -1345,6 +1441,7 @@ class ExperimentController {
                         socialCondition: trial.socialCondition,
                         accepted: true,
                         decisionTimeMs: meta.decisionTimeMs == null ? null : meta.decisionTimeMs,
+                        readyTimeMs: meta.readyTimeMs == null ? null : meta.readyTimeMs,
                         completionTimeMs: result.completionTimeMs,
                         completedInTime: result.rewardObtained === true,
                         practice: !!trial.practice,

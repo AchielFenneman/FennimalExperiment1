@@ -12,18 +12,18 @@ const GenParam = {
         gbpPerUsd: 0.80
     },
 
-    offerDelayMs: [2000, 2500],
+    offerDelayMs: [100, 1400],
     // The partner's hourglass becomes a check on its own, starting when the ready screen appears.
     // The wider range opens a day. The shorter one is before a trial. A slow Ready press can land after the partner is already set.
     readyIntroPartnerMs: [300, 1500],
     readyPartnerMs: [100, 700],
-    readySettleMs: 500,
+    readySettleMs: 200,
     // Hidden helping offers: look at the question mark, then show the partner's choice.
     supportOfferLookMs: 700,
     supportOfferHoldMs: 1500,
     appleFadeMs: 500,
     ladderSnapPauseMs: 500,
-    partnerSequenceMs: 6000,
+    partnerSequenceMs: 5000,
     partnerBeatMs: 200,
     // Windy helper trial: after the gust, the partner waits this long at the ladder before climbing.
     standPickBeatMs: 500,
@@ -57,7 +57,11 @@ const GenParam = {
         undershoot: [0.05, 0.12],
         correctLength: [0.1, 0.16],
         mistakeChance: 0.18,
-        mistakeMs: 700
+        mistakeMs: 700,
+        // Ladder slip: the ladder stays put for a second while the partner walks on,
+        // then a second to walk back and pick it up. The rest of the sequence is
+        // sped up by this much so the whole partner animation still ends on time.
+        ladderMistakeMs: 2000
     },
     snapDistancePx: 100,
     grabDistancePx: 100,
@@ -69,11 +73,11 @@ const GenParam = {
     edgeMarginPx: 100,
     keyBarHeight: 78,
     medalHeightPx: 150,
-    rewardMoveMs: 500,
-    rewardHoldMs: 1400,
-    rewardAbsorbMs: 780,
+    rewardMoveMs: 360,
+    rewardHoldMs: 360,
+    rewardAbsorbMs: 560,
     // Matches the score-flash-gain duration. The counter turns green during the flight and is back to normal as the screen moves on.
-    rewardFlashMs: 900,
+    rewardFlashMs: 340,
     // Matches score-flash-loss. The offer stays up long enough to see the total drop after a rejection.
     rejectCostFlashMs: 900,
     fadeMs: 400,
@@ -385,7 +389,7 @@ function makeBeliefSlider(x, y, width, height, value, onInput, label) {
 
 // Stand-in reward medal: a number centered in a circle. Drawn for whatever amount
 // the trial uses, so the reward list can change without new medal art.
-// Lowest is bronze, the middle value is silver, high is gold, and the top value is crystal blue.
+// Lowest is bronze, low is copper, medium is silver, and high is gold.
 let pointMedalSerial = 0;
 
 function medalPalette(amount) {
@@ -514,7 +518,7 @@ function makeButton(label, cx, cy, width, height, onPress) {
     return group;
 }
 
-function makeKeyCap(label, cx, cy, width, height) {
+function makeKeyCap(label, cx, cy, width, height, fontSize) {
     const group = el("g", { class: "hat_drop_key" });
     const lip = el("rect", {
         x: cx - width / 2,
@@ -538,7 +542,7 @@ function makeKeyCap(label, cx, cy, width, height) {
         "stroke-width": 4,
         class: "hat_drop_key_face"
     });
-    const glyph = centerText(label, cx, cy - 2, width >= 140 ? 22 : 28, "hat_drop_key_glyph");
+    const glyph = centerText(label, cx, cy - 2, fontSize || (width >= 140 ? 22 : 28), "hat_drop_key_glyph");
     glyph.style.pointerEvents = "none";
     group.append(lip, face, glyph);
     group._face = face;
