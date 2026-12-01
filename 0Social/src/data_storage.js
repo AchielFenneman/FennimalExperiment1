@@ -206,13 +206,15 @@ class DataController {
     recordTrial(entry) {
         const accepted = entry.accepted === true;
         const cost = entry.decidedBy === "partner" ? 0 : rejectionCostAmount();
+        const payout = entry.payoutAmount != null ? entry.payoutAmount : entry.rewardAmount;
         const pointsAwarded = entry.completedInTime
-            ? entry.rewardAmount
+            ? payout
             : (accepted || !cost ? 0 : -cost);
         this.trials.push({
             blockNumber: entry.blockIndex == null ? null : entry.blockIndex + 1,
             trialNumber: entry.trialIndex == null ? null : entry.trialIndex + 1,
             rewardAmount: entry.rewardAmount,
+            payoutAmount: payout,
             socialCondition: entry.socialCondition,
             accepted: accepted,
             decisionTimeMs: entry.decisionTimeMs == null ? null : entry.decisionTimeMs,

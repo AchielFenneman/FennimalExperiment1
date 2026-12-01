@@ -25,6 +25,8 @@ const GenParam = {
     ladderSnapPauseMs: 500,
     partnerSequenceMs: 6000,
     partnerBeatMs: 200,
+    // Windy helper trial: after the gust, the partner waits this long at the ladder before climbing.
+    standPickBeatMs: 500,
     partnerDescentMs: 1000,
     vinePullMs: 750,
     branchRotationDeg: 45,
@@ -37,10 +39,8 @@ const GenParam = {
     vinePullBeatMs: 400,
     partnerClimbMs: 620,
     climbDurationMs: 900,
+    // Screen pixels per second. The player uses this same speed as the partner.
     walkSpeedPxPerSec: 540,
-    // Holding one direction eases the walk up to this multiple. Releasing or turning around starts again at 1x.
-    walkBoost: 2,
-    walkBoostRampMs: 800,
     // Matching beat before the partner is shown. The hourglass is replaced by a check, then the screen holds.
     matchWaitMs: [200, 1500],
     matchSettleMs: 500,

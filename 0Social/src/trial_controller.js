@@ -83,8 +83,11 @@ class TrialController {
         this.onRewardLanded = onRewardLanded || null;
 
         this.support = isSupportCondition(trial.socialCondition);
+        this.stand = isStandTrial(trial.socialCondition);
+        this.windy = isWindyCondition(trial.socialCondition);
         this.efficient = !!trial.practice;
         this.practiceOvertime = false;
+        this.pullStarted = false;
         this.alive = true;
         this.resolved = false;
         this.phase = "walk";
@@ -95,11 +98,9 @@ class TrialController {
         this.dragging = false;
         this.snapped = false;
         this.dragOffset = 0;
-        this.walkDir = 0;
-        this.walkHold = 0;
         this.climbDone = false;
         this.climbStarted = false;
-        this.branchDone = trial.socialCondition === "alone";
+        this.branchDone = trial.socialCondition === "alone" || this.stand;
         this.partnerIdle = false;
         this.picked = 0;
         this.apples = [];
@@ -107,6 +108,7 @@ class TrialController {
         this.clockPauseMark = 0;
         this.clockFrozen = false;
         this.supportSecured = false;
+        this.standHarvestStarted = false;
         this.pullProgress = 0;
         this.bubble = null;
 
@@ -158,6 +160,7 @@ class TrialController {
         }
 
         const background = this.scene.querySelector("#background");
+        this.appleTree = this.scene.querySelector("#apple_tree");
         const tree = this.scene.querySelector("#player_starting_point").parentNode;
         const playerLadderGroup = this.scene.querySelector("#player_ladder");
         const partnerLadderGroup = this.scene.querySelector("#partner_ladder");
@@ -198,7 +201,7 @@ class TrialController {
         this.player.setFeet(this.playerStart.x, this.playerStart.y);
         this.partner.setFeet(this.partnerStart.x, this.partnerStart.y);
         if (this.support) this.arrangeSupportRoles();
-        if (this.trial.socialCondition !== "alone") this.buildVine();
+        if (this.trial.socialCondition !== "alone" && !this.stand) this.buildVine();
         if (this.frame) this.scene.appendChild(this.frame);
 
         const appleClass = StimulusSettings.conditions[this.trial.socialCondition].apples;
@@ -287,7 +290,7 @@ class TrialController {
     }
 
     mountMedal() {
-        const medal = makePointMedal(this.trial.rewardAmount);
+        const medal = makePointMedal(payoutAmount(this.trial));
         this.medalSpin = el("g");
         this.medalInner = el("g");
         this.medalSpin.appendChild(this.medalInner);
@@ -365,7 +368,9 @@ class TrialController {
         this.hintPull.appendChild(centerText("lower branch", 1002, cy, 28, "key-hint-caption"));
         const helper = this.trial.practice ? "the computer" : this.partnerName;
         const helperSentence = this.trial.practice ? "The computer" : this.partnerName;
-        const waitLine = this.support
+        const waitLine = this.stand
+            ? "Too windy to use the ladder"
+            : this.support
             ? "Climbing the ladder"
             : this.trial.socialCondition === "alone"
                 ? "Let's wait for the wind to die down"
@@ -440,6 +445,7 @@ class TrialController {
     }
 
     updateClimbGate(now) {
+        if (this.stand) return;
         if (this.support) {
             if (!this.climbGateOpen) this.climbGateOpen = true;
             if (this.playerAtLadder) this.beginClimb();
@@ -460,7 +466,7 @@ class TrialController {
     }
 
     updateWind(now) {
-        if (this.trial.socialCondition !== "alone") return;
+        if (!this.windy) return;
         const remaining = this.t0 + this.animationMs - now;
         const strength = this.climbGateOpen ? 0 : Math.min(1, Math.max(0, remaining / 500));
         if (strength <= 0) {
@@ -468,26 +474,54 @@ class TrialController {
             return;
         }
         if (!this.wind) this.startWind();
-        const period = 1400;
+        const period = 680;
         this.gusts.forEach((gust) => {
-            const u = ((now / period) + gust._lane * 0.33) % 1;
-            const x = lerp(420, 150, u);
-            const y = 58 + gust._lane * 26;
-            const d = "M " + x + " " + y + " Q " + (x - 26) + " " + (y - 9) + " " + (x - 54) + " " + y;
+            const u = ((now / period) + gust._lane * 0.13) % 1;
+            const x = lerp(540, 20, u);
+            const y = 18 + (gust._lane % 8) * 24;
+            const reach = gust._reach;
+            const lift = 8 + (gust._lane % 3) * 6;
+            const d = "M " + x + " " + y
+                + " Q " + (x - reach * 0.45) + " " + (y - lift)
+                + " " + (x - reach) + " " + (y + lift * 0.15);
             gust._paths.forEach((path) => path.setAttribute("d", d));
-            gust.style.opacity = String(Math.sin(u * Math.PI) * 0.8 * strength);
+            gust.style.opacity = String(Math.sin(u * Math.PI) * 0.95 * strength);
         });
         this.updateBlownLeaves(now, strength);
-        this.setBranchPose(Math.sin(now / 260) * 2.4 * strength, 0);
+        this.setBranchPose(
+            (Math.sin(now / 170) * 4.2 + Math.sin(now / 55) * 1.6) * strength,
+            0
+        );
+        this.shakeTree(now, strength);
+    }
+
+    shakeTree(now, strength) {
+        if (!this.appleTree) return;
+        if (strength <= 0) {
+            this.appleTree.removeAttribute("transform");
+            return;
+        }
+        const angle = (Math.sin(now / 150) * 0.14 + Math.sin(now / 80) * 0.07) * strength;
+        const slide = Math.sin(now / 120) * 0.35 * strength;
+        this.appleTree.setAttribute(
+            "transform",
+            "translate(" + slide.toFixed(2) + " 0) rotate(" + angle.toFixed(2) + " 240 268)"
+        );
     }
 
     updateBlownLeaves(now, strength) {
         if (!this.wind || !this.leafTemplates || !this.leafTemplates.length) return;
         if (!this.blownLeaves) this.blownLeaves = [];
-        if (!this.nextLeafAt) this.nextLeafAt = now + uniform(450, 1100);
-        if (strength > 0.45 && now >= this.nextLeafAt && this.blownLeaves.length < 2) {
-            this.spawnBlownLeaf(now);
-            this.nextLeafAt = now + uniform(1400, 2300);
+        if (!this.leavesSeeded) {
+            this.leavesSeeded = true;
+            for (let i = 0; i < 12 && this.blownLeaves.length < 26; i++) this.spawnBlownLeaf(now, true);
+            this.nextLeafAt = now + uniform(60, 140);
+        }
+        if (!this.nextLeafAt) this.nextLeafAt = now;
+        if (strength > 0.12 && now >= this.nextLeafAt && this.blownLeaves.length < 26) {
+            const burst = 2 + (Math.random() < 0.45 ? 1 : 0);
+            for (let i = 0; i < burst && this.blownLeaves.length < 26; i++) this.spawnBlownLeaf(now, false);
+            this.nextLeafAt = now + uniform(50, 120);
         }
         const keep = [];
         this.blownLeaves.forEach((leaf) => {
@@ -507,44 +541,47 @@ class TrialController {
         this.blownLeaves = keep;
     }
 
-    spawnBlownLeaf(now) {
+    spawnBlownLeaf(now, seeded) {
         const template = this.leafTemplates[Math.floor(Math.random() * this.leafTemplates.length)];
         const leaf = template.cloneNode(true);
-        leaf._born = now;
-        leaf._duration = uniform(2400, 3200);
-        leaf._x0 = 524;
-        leaf._x1 = -36;
-        leaf._y = uniform(42, 168);
-        leaf._bob = uniform(5, 12);
-        leaf._scale = uniform(0.34, 0.48);
-        leaf._spin0 = uniform(-40, 40);
-        leaf._spinRate = uniform(70, 150) * (Math.random() < 0.5 ? -1 : 1);
+        leaf._duration = uniform(1100, 1900);
+        leaf._born = seeded ? now - Math.random() * leaf._duration : now;
+        leaf._x0 = 530;
+        leaf._x1 = -48;
+        leaf._y = uniform(8, 220);
+        leaf._bob = uniform(12, 32);
+        leaf._scale = uniform(0.62, 1.15);
+        leaf._spin0 = uniform(-50, 50);
+        leaf._spinRate = uniform(160, 360) * (Math.random() < 0.5 ? -1 : 1);
         this.wind.appendChild(leaf);
         this.blownLeaves.push(leaf);
     }
 
     startWind() {
         this.wind = el("g", { class: "trial-wind" });
-        this.gusts = [0, 1, 2].map((lane) => {
+        this.gusts = [];
+        for (let lane = 0; lane < 8; lane++) {
             const gust = el("g");
+            const width = lane % 2 ? 4.2 : 2.6;
             const under = el("path", {
                 fill: "none",
-                stroke: "#9aaf86",
-                "stroke-width": 2.6,
+                stroke: "#7f9a68",
+                "stroke-width": width,
                 "stroke-linecap": "round"
             });
             const over = el("path", {
                 fill: "none",
                 stroke: "#ffffff",
-                "stroke-width": 1.15,
+                "stroke-width": width * 0.38,
                 "stroke-linecap": "round"
             });
             gust.append(under, over);
             gust._lane = lane;
             gust._paths = [under, over];
+            gust._reach = 78 + (lane % 4) * 22;
             this.wind.appendChild(gust);
-            return gust;
-        });
+            this.gusts.push(gust);
+        }
         if (this.frame) this.frame.before(this.wind);
         else this.scene.appendChild(this.wind);
     }
@@ -556,6 +593,8 @@ class TrialController {
         this.gusts = null;
         this.blownLeaves = null;
         this.nextLeafAt = 0;
+        this.leavesSeeded = false;
+        if (this.appleTree) this.appleTree.removeAttribute("transform");
         this.setBranchPose(0, 0);
     }
 
@@ -578,7 +617,7 @@ class TrialController {
         setKeyCapPressed(this.keyCaps.d, this.keys.has("d") || this.keys.has("arrowright"));
         setKeyCapPressed(this.keyCaps.space, this.keys.has("space"));
         setKeyCapPressed(this.keyCaps.w, this.keys.has("w") || this.keys.has("arrowup"));
-        if (this.keyCaps.s) setKeyCapPressed(this.keyCaps.s, this.keys.has("s"));
+        if (this.keyCaps.s) setKeyCapPressed(this.keyCaps.s, this.keys.has("s") || this.pullStarted);
     }
 
     start() {
@@ -602,7 +641,9 @@ class TrialController {
         window.addEventListener("blur", this.onBlur);
         this.stage.ownerSVGElement.focus();
         if (this.support) this.runSupportPartner().catch((error) => console.error(error));
-        else if (this.trial.socialCondition !== "alone") this.runPartner().catch((error) => console.error(error));
+        else if (this.stand) this.runStandHarvest().catch((error) => console.error(error));
+        else if (!this.windy) this.runPartner().catch((error) => console.error(error));
+        if (this.stand) this.showHint("wait");
         if (this.guidesPracticeActions()) {
             this.setClockPaused(true);
             this.showPracticeBubble("ladder");
@@ -630,6 +671,14 @@ class TrialController {
         };
         window.addEventListener("keydown", blockKeys);
         try {
+            if (this.trial.practiceGuide === "wind") {
+                await bubble.show({
+                    target: this.partner.root,
+                    text: lines.difference,
+                    preferredSide: "left"
+                });
+                return;
+            }
             if (this.trial.practiceGuide === "support") {
                 await bubble.show({ target: this.partner.root, text: lines.partner, preferredSide: "left" });
                 return;
@@ -718,6 +767,7 @@ class TrialController {
         this.keyboardKeys.add(name);
         this.refreshInputKeys();
         if ((name === "w" || name === "arrowup") && this.phase === "ready-to-climb") this.beginClimb();
+        if (name === "s" && this.phase === "pull") this.beginBranchPull();
     }
 
     keyUp(event) {
@@ -742,22 +792,22 @@ class TrialController {
         if (this.alive && !this.resolved) requestAnimationFrame((time) => this.tick(time));
     }
 
+    // The partner's paced harvest walks a little faster so the whole sequence still
+    // fits its usual time. Practice and helping days use the base speed.
+    walkSpeed() {
+        if (this.efficient || this.support) return this.speed;
+        return this.speed / this.partnerScale;
+    }
+
     updatePlayer(dt) {
+        if (this.stand) return;
         let direction = 0;
         if (this.keys.has("arrowleft") || this.keys.has("a")) direction -= 1;
         if (this.keys.has("arrowright") || this.keys.has("d")) direction += 1;
 
-        if (direction !== 0 && direction === this.walkDir) this.walkHold += dt;
-        else this.walkHold = direction === 0 ? 0 : dt;
-        this.walkDir = direction;
-
         if (direction !== 0) {
             this.player.setPose(direction < 0 ? "left" : "right");
-            const ramp = GenParam.walkBoostRampMs / 1000;
-            const along = ramp > 0 ? clamp(this.walkHold / ramp, 0, 1) : 1;
-            const eased = along * along * (3 - 2 * along);
-            const boost = lerp(1, GenParam.walkBoost, eased);
-            const next = clamp(this.player.x + direction * this.speed * boost * dt, this.minX, this.maxX);
+            const next = clamp(this.player.x + direction * this.walkSpeed() * dt, this.minX, this.maxX);
             this.player.setFeet(next, this.player.y);
         }
 
@@ -791,6 +841,7 @@ class TrialController {
     }
 
     markLadderTargets() {
+        if (this.stand) return;
         const playerGlow = this.outfitGlow(this.player, "#ff9f1a");
         const partnerGlow = this.trial.practice ? "#9a9a9a" : this.outfitGlow(this.partner, "#9b4dff");
         this.playerLadder.group.style.setProperty("--ladder-glow", playerGlow);
@@ -832,7 +883,7 @@ class TrialController {
         await wait(GenParam.ladderSnapPauseMs);
         if (!this.alive || this.resolved) return;
         const base = this.playerLadder.basePoint();
-        await this.walkTo(this.player, base.x, base.y);
+        await this.walkTo(this.player, base.x, base.y, this.walkSpeed());
         if (!this.alive || this.resolved) return;
         this.playerAtLadder = true;
         this.beginClimb();
@@ -996,6 +1047,7 @@ class TrialController {
 
     // The player takes the ladder on the right and lowers the branch.
     // The partner takes the ladder on the left and picks.
+    // Each one starts beside their own ladder, so the two do not cross.
     arrangeSupportRoles() {
         const playerRig = this.partnerLadder;
         const helperRig = this.playerLadder;
@@ -1007,9 +1059,13 @@ class TrialController {
         const home = this.partnerLadder.basePoint();
         this.partnerLadderHome = { x: home.x, y: home.y };
         this.ladderGroundY = this.playerLadder.basePoint().y;
-        const spot = this.pointIn(this.scene, this.scene.querySelector("#partner_starting_point"));
-        this.partnerStart = { x: clamp(spot.x, this.minX, this.maxX), y: spot.y };
+        const rightSpot = this.pointIn(this.scene, this.scene.querySelector("#partner_starting_point"));
+        const leftSpot = this.pointIn(this.scene, this.scene.querySelector("#player_starting_point"));
+        this.playerStart = { x: clamp(rightSpot.x, this.minX, this.maxX), y: rightSpot.y };
+        this.partnerStart = { x: clamp(leftSpot.x, this.minX, this.maxX), y: leftSpot.y };
+        this.player.setFeet(this.playerStart.x, this.playerStart.y);
         this.partner.setFeet(this.partnerStart.x, this.partnerStart.y);
+        this.player.setPose("right");
         this.partner.setPose("left");
     }
 
@@ -1059,19 +1115,28 @@ class TrialController {
         this.player.setPose("left");
         this.phase = "pull";
         this.pullProgress = 0;
+        this.pullStarted = false;
         this.showHint("pull");
         this.setVine(GenParam.vineSagHold);
         if (this.guidesPracticeActions()) this.showPracticeBubble("pull");
     }
 
-    updateBranchPull(dt) {
-        if (this.branchDone || this.resolved || this.phase !== "pull") return;
-        const held = this.keys.has("s");
-        if (held && this.clockPaused) {
+    beginBranchPull() {
+        if (this.pullStarted || this.branchDone || this.resolved || this.phase !== "pull") return;
+        this.pullStarted = true;
+        if (this.clockPaused) {
             if (this.bubble) this.bubble.hide(true);
             this.setClockPaused(false);
         }
-        if (held && this.pullProgress < 1) {
+    }
+
+    updateBranchPull(dt) {
+        if (this.branchDone || this.resolved || this.phase !== "pull") return;
+        if (!this.pullStarted) {
+            if (this.keys.has("s")) this.beginBranchPull();
+            return;
+        }
+        if (this.pullProgress < 1) {
             const duration = GenParam.vinePullMs / 1000;
             this.pullProgress = Math.min(1, this.pullProgress + dt / duration);
         }
@@ -1095,6 +1160,43 @@ class TrialController {
         this.branch.classList.add("support-flash");
         this.showHint("partner-pick");
         if (this.bubble) this.bubble.hide(true);
+    }
+
+    // During the gust the partner brings the left ladder to the tree and waits.
+    // After the wind dies down, a short beat, then the climb and the pick.
+    // The clock stops with the wind, so the harvest still pays once the wait is over.
+    async runStandHarvest() {
+        if (this.standHarvestStarted || !this.alive || this.resolved) return;
+        this.standHarvestStarted = true;
+        this.partnerIdle = false;
+        const glow = this.trial.practice ? "#9a9a9a" : this.outfitGlow(this.partner, "#9b4dff");
+        this.playerLadder.group.style.setProperty("--ladder-glow", glow);
+        const savedLadder = this.partnerLadder;
+        const savedBase = this.partnerTreeBase;
+        this.partnerLadder = this.playerLadder;
+        this.partnerTreeBase = this.playerTreeBase;
+        try {
+            this.partner.inner.classList.add("partner-active");
+            this.showPartnerName();
+            const foot = this.partnerLadder.basePoint();
+            await this.walkTo(this.partner, foot.x, foot.y, this.speed);
+            if (!this.alive || this.resolved) return;
+            await this.dragSupportLadder();
+            if (!this.alive || this.resolved) return;
+            this.partner.setPose("back");
+            await this.waitUntil(() => this.t0 && performance.now() >= this.t0 + this.animationMs);
+            if (!this.alive || this.resolved) return;
+            this.clockFrozen = true;
+            if (!this.practiceOvertime) this.setClockWarning(false);
+            await wait(GenParam.standPickBeatMs);
+            if (!this.alive || this.resolved) return;
+            this.phase = "partner-pick";
+            this.showHint("partner-pick");
+            await this.partnerClimbAndPick();
+        } finally {
+            this.partnerLadder = savedLadder;
+            this.partnerTreeBase = savedBase;
+        }
     }
 
     async runSupportPartner() {
@@ -1172,7 +1274,7 @@ class TrialController {
     async partnerClimbAndPick() {
         const top = this.partnerLadder.topPoint();
         let aim = top;
-        if (this.trial.socialCondition === "support_low" && this.apples.length) {
+        if ((this.trial.socialCondition === "support_low" || this.stand) && this.apples.length) {
             const spots = this.apples.map((apple) => this.scenePointOf(apple));
             const avgY = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length;
             aim = this.ladderPointForY(this.partnerLadder, avgY + this.partner.height * 0.42);
@@ -1294,7 +1396,7 @@ class TrialController {
             leafSet.remove();
         }
         if (broom) broom.remove();
-        if (this.trial.socialCondition !== "alone") return;
+        if (!isWindyCondition(this.trial.socialCondition)) return;
         this.partnerLadder.group.style.display = "none";
         const spot = this.pointIn(this.scene, this.scene.querySelector("#partner_starting_point"));
         this.partner.setFeet(clamp(spot.x, this.minX, this.maxX), spot.y);

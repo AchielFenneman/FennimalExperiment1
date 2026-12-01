@@ -382,6 +382,8 @@ class ExperimentController {
             partner: { gender: "female", colors: {}, name: "" }
         };
         this.dayClockExplained = false;
+        this.pickerOfferExplained = false;
+        this.scoreEnabled = false;
     }
 
     async start() {
@@ -426,7 +428,8 @@ class ExperimentController {
             await this.showPartnerIntro();
             const blockCount = StimulusSettings.blocks.length;
             for (let block = 0; block < blockCount; block++) {
-                await this.showBlockInstructions(block);
+                await this.showBlockRole(block);
+                if (block === 0) this.scoreEnabled = true;
                 await this.showReadyScreen(GenParam.readyIntroPartnerMs);
                 await this.runBlock(block);
             }
@@ -453,7 +456,7 @@ class ExperimentController {
     }
 
     async loadAssets() {
-        this.trialDoc = await loadSvgDocument("SVG/Trial_SVG.svg");
+        this.trialDoc = await loadSvgDocument("SVG/Trial_SVG.svg?v=flow7");
         this.playerDoc = await loadSvgDocument("SVG/Player.svg");
         const defs = this.trialDoc.querySelector("defs");
         if (defs) this.svg.insertBefore(document.importNode(defs, true), this.svg.firstChild);
@@ -470,6 +473,10 @@ class ExperimentController {
     }
 
     refreshScore(flash, shownPoints) {
+        if (!this.scoreEnabled) {
+            this.hideScore();
+            return;
+        }
         if (this.scoreNode) this.scoreNode.remove();
         const points = shownPoints == null ? this.dataController.totalPoints : shownPoints;
         this.scoreNode = centerText("Points: " + points, GenParam.screen.width / 2, 72, 60, "score-label");
@@ -477,6 +484,11 @@ class ExperimentController {
         if (flash === "fail") this.scoreNode.classList.add("score-fail");
         if (flash === "loss") this.scoreNode.classList.add("score-loss");
         this.svg.appendChild(this.scoreNode);
+    }
+
+    hideScore() {
+        if (this.scoreNode) this.scoreNode.remove();
+        this.scoreNode = null;
     }
 
     showCharacterCreation() {
@@ -512,33 +524,161 @@ class ExperimentController {
         });
     }
 
-    // The partner is still unknown. The legend uses an outline and the word Partner.
+    // General introduction. The partner is still unknown, and the point total stays hidden.
     async showTaskInstructions() {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         this.clearStage();
-        this.refreshScore();
+        this.hideScore();
         const width = GenParam.screen.width;
         const board = el("g", { id: "instructions" });
         this.stage.appendChild(board);
-        board.appendChild(centerText("Instructions", width / 2, 28, 44));
+        board.appendChild(centerText("Instructions", width / 2, 64, 48));
 
-        const textWidth = 1680;
+        const textWidth = 1560;
         const textBottom = drawWrappedParagraphs(
             board,
-            overviewInstructionParagraphs(),
+            generalInstructionParagraphs(),
             (width - textWidth) / 2,
-            92,
+            140,
             textWidth,
-            28,
-            38,
-            14,
+            32,
+            44,
+            20,
             "instructions-copy"
         );
 
+        return new Promise((resolve) => {
+            board.appendChild(makeButton("Continue", width / 2, textBottom + 78, 400, 75, resolve));
+        });
+    }
+
+    // Picker practice: the offer legend, then a guided offer that has to be accepted.
+    async showPickerPractice() {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        this.clearStage();
+        this.hideScore();
+        const width = GenParam.screen.width;
+        const board = el("g", { id: "instructions" });
+        this.stage.appendChild(board);
+        board.appendChild(centerText("Picker practice", width / 2, 52, 46));
+
+        const textWidth = 1560;
+        const textBottom = drawWrappedParagraphs(
+            board,
+            pickerPracticeParagraphs(),
+            (width - textWidth) / 2,
+            108,
+            textWidth,
+            28,
+            38,
+            12,
+            "instructions-copy"
+        );
+        const tableBottom = this.appendLegend(board, textBottom + 28, 360);
+
+        return new Promise((resolve) => {
+            board.appendChild(makeButton("Continue", width / 2, tableBottom + 58, 400, 75, resolve));
+        });
+    }
+
+    async showHelperPracticeIntro() {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        this.clearStage();
+        this.hideScore();
+        const width = GenParam.screen.width;
+        const board = el("g", { id: "instructions" });
+        this.stage.appendChild(board);
+        board.appendChild(centerText("Helper practice", width / 2, 250, 48));
+        const textWidth = 1400;
+        const textBottom = drawWrappedParagraphs(
+            board,
+            helperPracticeParagraphs(),
+            (width - textWidth) / 2,
+            340,
+            textWidth,
+            32,
+            44,
+            18,
+            "instructions-copy"
+        );
+        return new Promise((resolve) => {
+            board.appendChild(makeButton("Continue", width / 2, textBottom + 80, 400, 75, resolve));
+        });
+    }
+
+    // Two portraits, with the assigned role above each one. The point total stays off this page.
+    async showBlockRole(blockIndex) {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        this.clearStage();
+        this.hideScore();
+        const block = StimulusSettings.blocks[blockIndex];
+        const width = GenParam.screen.width;
+        const helping = isSupportBlock(block);
+        const playerRole = helping ? "helper" : "picker";
+        const partnerRole = helping ? "picker" : "helper";
+        const playerColor = (this.cast.player.colors && this.cast.player.colors.jacket) || "#1c1c1c";
+        const partnerColor = (this.cast.partner.colors && this.cast.partner.colors.jacket) || "#1c1c1c";
+        const blockCount = StimulusSettings.blocks.length;
+        this.stage.appendChild(centerText("Day " + (blockIndex + 1) + " of " + blockCount, width / 2, 100, 48));
+
+        const textWidth = 1460;
+        const frame = el("foreignObject", {
+            x: (width - textWidth) / 2,
+            y: 145,
+            width: textWidth,
+            height: 140,
+            class: "role-line-frame"
+        });
+        const line = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+        line.className = "role-line";
+        line.style.fontSize = "34px";
+        line.style.textAlign = "center";
+        line.innerHTML = "During this day you have been selected to be the <b style=\"color:" + playerColor + "\">" + playerRole + "</b>, and " +
+            this.escapeHtml(this.cast.partner.name) + " has been selected to be the <b style=\"color:" + partnerColor + "\">" + partnerRole + "</b>.";
+        frame.appendChild(line);
+        this.stage.appendChild(frame);
+        const textH = Math.max(48, line.scrollHeight);
+        frame.setAttribute("height", String(textH));
+        this.stage.appendChild(centerText(blockRolePaySentence(helping), width / 2, 145 + textH + 46, 30));
+
+        const people = [
+            {
+                role: playerRole,
+                color: playerColor,
+                name: (this.cast.player.name || "You") + " (you)",
+                gender: this.cast.player.gender,
+                colors: this.cast.player.colors,
+                x: width / 2 - 340
+            },
+            {
+                role: partnerRole,
+                color: partnerColor,
+                name: this.cast.partner.name,
+                gender: this.cast.partner.gender,
+                colors: this.cast.partner.colors,
+                x: width / 2 + 340
+            }
+        ];
+        people.forEach((person) => {
+            const title = person.role.charAt(0).toUpperCase() + person.role.slice(1);
+            const label = centerText(title, person.x, 430, 40);
+            label.setAttribute("fill", person.color);
+            label.setAttribute("font-weight", "700");
+            this.stage.appendChild(label);
+            const icon = this.icons.create(person.gender, "front", person.colors);
+            this.stage.appendChild(icon);
+            placeByHeight(icon, person.x, 640, 280);
+            this.stage.appendChild(centerText(person.name, person.x, 830, 32));
+        });
+        return new Promise((resolve) => {
+            this.stage.appendChild(makeButton("Continue", width / 2, 970, 400, 75, resolve));
+        });
+    }
+
+    appendLegend(parent, top, tableH) {
+        const width = GenParam.screen.width;
         const margin = 56;
         const gap = 28;
-        const tableTop = textBottom + 24;
-        const tableH = 320;
         const tableW = (width - margin * 2 - gap * 2) / 3;
         const columns = [
             Object.keys(StimulusSettings.rewardLevels).map((level) => StimulusSettings.rewardLevels[level]).sort((a, b) => b - a).map((amount) => ({
@@ -550,22 +690,14 @@ class ExperimentController {
                 { icon: this.cloneTypeIcon("middle_apple"), text: appleLegendText("middle") }
             ],
             [
-                { icon: this.makeMysteryPartner(board), text: overviewPartnerLegendText(true) },
+                { icon: this.makeMysteryPartner(parent), text: overviewPartnerLegendText(true) },
                 { icon: makeWindIcon(), text: overviewPartnerLegendText(false) }
             ]
         ];
         columns.forEach((rows, index) => {
-            this.drawLegendTable(board, margin + index * (tableW + gap), tableTop, tableW, tableH, rows);
+            this.drawLegendTable(parent, margin + index * (tableW + gap), top, tableW, tableH, rows);
         });
-        const buttonY = tableTop + tableH + 62;
-
-        return new Promise((resolve) => {
-            board.appendChild(makeButton("Continue", width / 2, buttonY, 400, 75, resolve));
-            const bounds = board.getBBox();
-            let shift = (GenParam.screen.height - bounds.height) / 2 - bounds.y;
-            if (bounds.y + shift < 120) shift = 120 - bounds.y;
-            board.setAttribute("transform", "translate(0 " + shift + ")");
-        });
+        return top + tableH;
     }
 
     // White figure, gray outline, and a question mark. Gender is only a silhouette.
@@ -591,30 +723,6 @@ class ExperimentController {
         mark.style.pointerEvents = "none";
         group.appendChild(mark);
         return group;
-    }
-
-    appendRoleLine(parent, x, y, width, block) {
-        const helping = isSupportBlock(block);
-        const playerRole = helping ? "helper" : "picker";
-        const partnerRole = helping ? "picker" : "helper";
-        const playerColor = (this.cast.player.colors && this.cast.player.colors.jacket) || "#1c1c1c";
-        const partnerColor = (this.cast.partner.colors && this.cast.partner.colors.jacket) || "#1c1c1c";
-        const frame = el("foreignObject", {
-            x: x,
-            y: y,
-            width: width,
-            height: 80,
-            class: "role-line-frame"
-        });
-        const line = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
-        line.className = "role-line";
-        line.innerHTML = "In this block you have selected to be the <b style=\"color:" + playerColor + "\">" + playerRole + "</b> and " +
-            this.escapeHtml(this.cast.partner.name) + " has been selected to be the <b style=\"color:" + partnerColor + "\">" + partnerRole + "</b>.";
-        frame.appendChild(line);
-        parent.appendChild(frame);
-        const height = Math.max(36, line.scrollHeight);
-        frame.setAttribute("height", String(height));
-        return y + height;
     }
 
     escapeHtml(text) {
@@ -670,74 +778,6 @@ class ExperimentController {
         await wait(GenParam.matchSettleMs);
     }
 
-    async showBlockInstructions(blockIndex) {
-        if (document.fonts && document.fonts.ready) await document.fonts.ready;
-        this.clearStage();
-        this.refreshScore();
-        const block = StimulusSettings.blocks[blockIndex];
-        const width = GenParam.screen.width;
-        const name = this.cast.partner.name;
-        const blockCount = StimulusSettings.blocks.length;
-        const helping = isSupportBlock(block);
-        const board = el("g", { id: "instructions" });
-        this.stage.appendChild(board);
-
-        board.appendChild(centerText(helping ? "Helping day" : "Harvest day", width / 2, 28, 44));
-
-        const textWidth = 1680;
-        const textX = (width - textWidth) / 2;
-        const roleBottom = this.appendRoleLine(board, textX, 78, textWidth, block);
-        const textBottom = drawWrappedParagraphs(
-            board,
-            blockInstructionParagraphs(block, this.cast.partner, blockIndex, blockCount),
-            textX,
-            roleBottom + 36,
-            textWidth,
-            28,
-            38,
-            14,
-            "instructions-copy"
-        );
-
-        let buttonY = textBottom + 90;
-        if (!helping) {
-            const margin = 56;
-            const gap = 28;
-            const tableTop = textBottom + 24;
-            const tableH = 320;
-            const tableW = (width - margin * 2 - gap * 2) / 3;
-            const columns = [
-                Object.keys(StimulusSettings.rewardLevels).map((level) => StimulusSettings.rewardLevels[level]).sort((a, b) => b - a).map((amount) => ({
-                    icon: makePointMedal(amount),
-                    text: rewardLegendText(amount)
-                })),
-                [
-                    { icon: this.cloneTypeIcon("upper_apple"), text: appleLegendText("upper") },
-                    { icon: this.cloneTypeIcon("middle_apple"), text: appleLegendText("middle") }
-                ],
-                [
-                    {
-                        icon: this.icons.create(this.cast.partner.gender, "front", this.cast.partner.colors),
-                        text: partnerLegendText(name, true)
-                    },
-                    { icon: makeWindIcon(), text: partnerLegendText(name, false) }
-                ]
-            ];
-            columns.forEach((rows, index) => {
-                this.drawLegendTable(board, margin + index * (tableW + gap), tableTop, tableW, tableH, rows);
-            });
-            buttonY = tableTop + tableH + 62;
-        }
-
-        return new Promise((resolve) => {
-            board.appendChild(makeButton("Continue", width / 2, buttonY, 400, 75, resolve));
-            const bounds = board.getBBox();
-            let shift = (GenParam.screen.height - bounds.height) / 2 - bounds.y;
-            if (bounds.y + shift < 120) shift = 120 - bounds.y;
-            board.setAttribute("transform", "translate(0 " + shift + ")");
-        });
-    }
-
     // Player on the left, partner on the right. The partner's check is timed from when
     // this screen appears, so a slow Ready press can find the partner already set.
     // The button leaves once it is pressed. Once both checks are up, the screen waits and then continues.
@@ -745,13 +785,14 @@ class ExperimentController {
         this.clearStage();
         this.refreshScore();
         const width = GenParam.screen.width;
-        this.stage.appendChild(centerText("Waiting to start", width / 2, 156, 52));
-        const caption = centerText("Click on the button to start the trial", width / 2, 228, 36, "ready-caption");
+        this.stage.appendChild(centerText("Waiting to start", width / 2, 148, 52));
+        const caption = centerText("Click on the button to start the trial", width / 2, 214, 36, "ready-caption");
         this.stage.appendChild(caption);
+        const buttonY = 300;
 
         const slots = [width / 2 - 340, width / 2 + 340].map((x) => {
             const slot = el("g");
-            slot.setAttribute("transform", "translate(" + x + " 300) scale(1.8)");
+            slot.setAttribute("transform", "translate(" + x + " 430) scale(1.8)");
             slot.appendChild(makeHourglass());
             this.stage.appendChild(slot);
             return slot;
@@ -763,7 +804,7 @@ class ExperimentController {
         people.forEach((person) => {
             const icon = this.icons.create(person.gender, "front", person.colors);
             this.stage.appendChild(icon);
-            placeByHeight(icon, person.x, 640, 340);
+            placeByHeight(icon, person.x, 700, 300);
         });
 
         const swapToCheck = (slot) => {
@@ -784,7 +825,7 @@ class ExperimentController {
                 partnerReady = true;
                 finish();
             });
-            const button = makeButton("Ready!", width / 2, 980, 400, 75, () => {
+            const button = makeButton("Ready!", width / 2, buttonY, 400, 75, () => {
                 if (playerReady) return;
                 playerReady = true;
                 button.remove();
@@ -858,8 +899,7 @@ class ExperimentController {
     // One block is one day. The sun advances after every accepted harvest, including one that runs out of time.
     // A rejected offer leaves the sun where it is, and costs points only when cost_of_rejection is set. The day ends when dayLength harvests have been accepted.
     // Offers come from that day's shuffled set. When rejections empty the set first, the same set is shuffled and started again.
-    // The first harvest-day offer explains the icons before the choice opens.
-    // A helping day shows a question mark, and the partner decides.
+    // The offer icons are explained once, during picker practice. A helping day shows a question mark, and the partner decides.
     async runBlock(blockIndex) {
         const block = StimulusSettings.blocks[blockIndex];
         if (!block) throw new Error("Missing settings for day " + (blockIndex + 1));
@@ -888,6 +928,7 @@ class ExperimentController {
             if (!decision.accepted) {
                 this.dataController.recordTrial({
                     rewardAmount: trial.rewardAmount,
+                    payoutAmount: payoutAmount(trial),
                     socialCondition: trial.socialCondition,
                     accepted: false,
                     decisionTimeMs: meta.decisionTimeMs,
@@ -975,10 +1016,12 @@ class ExperimentController {
         });
     }
 
-    async showOffer(trial, guide) {
+    async showOffer(trial, guide, options) {
+        options = options || {};
         this.clearStage();
         this.refreshScore();
         const condition = StimulusSettings.conditions[trial.socialCondition];
+        const actor = options.partner || this.cast.partner;
         const cx = GenParam.screen.width / 2;
         const cy = GenParam.screen.height / 2 - 40;
         const boxW = 600;
@@ -1011,7 +1054,7 @@ class ExperimentController {
             offerCard.appendChild(company);
             placeByHeight(company, treeX + 168, cy, 108);
         } else {
-            company = this.icons.create(this.cast.partner.gender, "front", this.cast.partner.colors);
+            company = this.icons.create(actor.gender, "front", actor.colors);
             offerCard.appendChild(company);
             placeByHeight(company, treeX + 128, cy + 10, 180);
         }
@@ -1025,7 +1068,7 @@ class ExperimentController {
                 if (chosen) return;
                 chosen = true;
                 acceptButton.style.pointerEvents = "none";
-                rejectButton.style.pointerEvents = "none";
+                if (rejectButton) rejectButton.style.pointerEvents = "none";
                 resolve({
                     accepted: accepted,
                     decisionTimeMs: Math.round(performance.now() - shownAt)
@@ -1033,29 +1076,47 @@ class ExperimentController {
             };
             const buttonY = cy + boxH / 2 + 90;
             acceptButton = makeButton("Accept", cx - 160, buttonY, 240, 74, () => choose(true));
-            rejectButton = makeButton("Reject", cx + 160, buttonY, 240, 74, () => choose(false));
+            rejectButton = makeButton("Reject", cx + 160, buttonY, 240, 74, () => {
+                if (options.lockReject) return;
+                choose(false);
+            });
             offerCard.appendChild(acceptButton);
             offerCard.appendChild(rejectButton);
+            if (options.lockReject) rejectButton.classList.add("is-disabled");
         });
 
         acceptButton.style.pointerEvents = "none";
-        rejectButton.style.pointerEvents = "none";
+        if (rejectButton) rejectButton.style.pointerEvents = "none";
         try {
             if (guide) {
-                await this.explainOffer(trial, {
+                const targets = {
                     card: offerCard,
                     medal: medal,
                     apples: typeIcon,
                     company: company,
                     reject: rejectButton
-                });
+                };
+                if (options.practice) await this.explainPracticeOffer(targets);
+                else await this.explainOffer(trial, targets);
             }
         } finally {
             shownAt = performance.now();
             acceptButton.style.pointerEvents = "";
-            rejectButton.style.pointerEvents = "";
+            if (rejectButton && !options.lockReject) rejectButton.style.pointerEvents = "";
         }
         return decision;
+    }
+
+    async showPracticeOffer() {
+        const computer = this.computerPartner();
+        await this.showOffer({
+            rewardAmount: StimulusSettings.practiceBlock.rewardAmount,
+            socialCondition: "cooperation-required"
+        }, true, {
+            lockReject: true,
+            practice: true,
+            partner: computer
+        });
     }
 
     // Helping day: the offer details are hidden. The partner accepts or rejects.
@@ -1112,6 +1173,18 @@ class ExperimentController {
         return { accepted: accepted, decisionTimeMs: null };
     }
 
+    async explainPracticeOffer(targets) {
+        const bubble = new SpeechBubble(this.svg);
+        const steps = [
+            { target: targets.card, text: "This is an offer. It shows the reward, where the apples are, and whether your partner takes part.", preferredSide: "up" },
+            { target: targets.medal, text: "This medal is the reward the picker earns for harvesting the tree in time.", preferredSide: "up" },
+            { target: targets.apples, text: "These apples are up high. The helper holds the branch down so the picker can reach them.", preferredSide: "up" },
+            { target: targets.company, text: "This is the computer, standing in for a partner. On this offer, the computer will help.", preferredSide: "up" },
+            { target: targets.reject, text: "If you do not like this offer, you can choose to reject it. You will then receive a new offer after a brief wait.", preferredSide: "up" }
+        ];
+        for (let i = 0; i < steps.length; i++) await bubble.show(steps[i]);
+    }
+
     // Same continue-to-advance captions as the practice trial. The choice stays locked until the last one closes.
     async explainOffer(trial, targets) {
         const lines = offerBubbleText(this.cast.partner.name, trial);
@@ -1139,25 +1212,64 @@ class ExperimentController {
         return clone;
     }
 
-    // Five practice trials with the gray COMPUTER stand-in. Not a harvest day, and not on the day clock.
+    async showPracticeIntro(text) {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        this.clearStage();
+        this.refreshScore();
+        const width = GenParam.screen.width;
+        const textWidth = 1400;
+        const bottom = drawWrappedParagraphs(
+            this.stage,
+            [text],
+            (width - textWidth) / 2,
+            430,
+            textWidth,
+            40,
+            54,
+            0,
+            "instructions-copy"
+        );
+        return new Promise((resolve) => {
+            this.stage.appendChild(makeButton("Continue", width / 2, bottom + 90, 400, 75, resolve));
+        });
+    }
+
+    // Practice with the gray COMPUTER stand-in. Not a harvest day, and not on the day clock.
     async runPracticeBlock() {
         const practice = StimulusSettings.practiceBlock;
         if (!practice || practice.enabled === false) return;
-        const trials = practice.trials || [];
-        for (let i = 0; i < trials.length; i++) {
-            const spec = trials[i];
-            if (!StimulusSettings.conditions[spec.socialCondition]) {
-                throw new Error("Practice trial uses an unknown condition: " + spec.socialCondition);
+        const sections = practice.sections || [{ trials: practice.trials || [] }];
+        let trialIndex = 0;
+        for (let section = 0; section < sections.length; section++) {
+            const part = sections[section];
+            if (part.kind === "picker") {
+                await this.showPickerPractice();
+                await this.showPracticeOffer();
+                this.pickerOfferExplained = true;
+            } else if (part.kind === "helper") {
+                await this.showHelperPracticeIntro();
+            } else if (part.intro) {
+                await this.showPracticeIntro(part.intro);
             }
-            const guide = spec.guide === "brief" || spec.guide === "support" ? spec.guide : "full";
-            await this.runTrial({
-                rewardAmount: practice.rewardAmount,
-                socialCondition: spec.socialCondition,
-                practice: true,
-                practiceGuide: guide
-            }, {
-                trialIndex: i
-            });
+            const trials = part.trials || [];
+            for (let i = 0; i < trials.length; i++) {
+                const spec = trials[i];
+                if (!StimulusSettings.conditions[spec.socialCondition]) {
+                    throw new Error("Practice trial uses an unknown condition: " + spec.socialCondition);
+                }
+                const known = ["brief", "support", "wind", "full"];
+                const guide = known.indexOf(spec.guide) === -1 ? "full" : spec.guide;
+                const helping = isSupportCondition(spec.socialCondition) || isStandTrial(spec.socialCondition);
+                await this.runTrial({
+                    rewardAmount: helping ? StimulusSettings.helperReward : practice.rewardAmount,
+                    socialCondition: spec.socialCondition,
+                    practice: true,
+                    practiceGuide: guide
+                }, {
+                    trialIndex: trialIndex
+                });
+                trialIndex += 1;
+            }
         }
     }
 
@@ -1192,6 +1304,7 @@ class ExperimentController {
                     const before = this.dataController.totalPoints;
                     this.dataController.recordTrial({
                         rewardAmount: trial.rewardAmount,
+                        payoutAmount: payoutAmount(trial),
                         socialCondition: trial.socialCondition,
                         accepted: true,
                         decisionTimeMs: meta.decisionTimeMs == null ? null : meta.decisionTimeMs,
