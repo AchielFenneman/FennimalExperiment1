@@ -49,11 +49,23 @@ html, body {
 .score-label,
 .ui-button-label,
 .partner-name,
+.player-name,
 .instructions-copy,
 .legend-copy,
 .open-question,
-.day-search {
+.day-search,
+.offer-unknown,
+.ready-caption {
     fill: #1c1c1c;
+}
+
+.offer-unknown {
+    font-weight: 700;
+}
+
+.offer-heading,
+.ready-caption {
+    font-weight: 700;
 }
 
 .day-search {
@@ -206,7 +218,8 @@ html, body {
     cursor: text;
 }
 
-.partner-name {
+.partner-name,
+.player-name {
     font-weight: 700;
     pointer-events: none;
 }
@@ -214,6 +227,61 @@ html, body {
 .partner-prolific-id {
     font-weight: 600;
     letter-spacing: 0.04em;
+}
+
+.partner-prolific-blur {
+    filter: blur(18px);
+}
+
+.role-line-frame {
+    overflow: visible;
+    pointer-events: none;
+}
+
+.role-line {
+    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    font-size: 28px;
+    line-height: 1.35;
+    color: #1c1c1c;
+}
+
+.role-line b {
+    font-weight: 700;
+}
+
+.ui-button.is-disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+#Experiment_Task_SVG .player-name-frame {
+    overflow: visible;
+    pointer-events: auto;
+}
+
+#Experiment_Task_SVG input.player-name-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 18px;
+    border: 3px solid #d0d0d0;
+    border-radius: 16px;
+    background: #ffffff;
+    color: #1c1c1c;
+    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    font-size: 28px;
+    letter-spacing: -0.03em;
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: auto;
+    pointer-events: auto;
+}
+
+#Experiment_Task_SVG input.player-name-input:focus {
+    border-color: #b8860b;
+    outline: none;
 }
 
 .speech-bubble-text {
@@ -269,6 +337,11 @@ html, body {
     fill: #fffdf8;
 }
 
+.point-medal-label {
+    font-weight: 700;
+    fill: #5c3d08;
+}
+
 .fail-caption {
     font-weight: 600;
     fill: #1c1c1c;
@@ -317,23 +390,19 @@ html, body {
     stroke-linecap: round;
 }
 
-.ladder-near {
-    animation: ladder-pulse 0.7s ease-in-out infinite;
-}
-
-.ladder-held {
-    filter:
-        drop-shadow(0 0 3px #ffffff)
-        drop-shadow(0 0 10px #ffe28a)
-        drop-shadow(0 0 22px #ff9f1a);
-}
-
+.ladder-target,
+.ladder-held,
+.partner-target,
 .partner-active,
 .partner-held {
     filter:
         drop-shadow(0 0 3px #ffffff)
-        drop-shadow(0 0 10px #e4c6ff)
-        drop-shadow(0 0 22px #9b4dff);
+        drop-shadow(0 0 12px var(--ladder-glow, #ff9f1a))
+        drop-shadow(0 0 24px var(--ladder-glow, #ff9f1a));
+}
+
+.ladder-near {
+    animation: ladder-pulse 0.7s ease-in-out infinite;
 }
 
 .support-flash {
@@ -402,6 +471,26 @@ html, body {
     cursor: pointer;
 }
 
+.branch-ready {
+    filter:
+        drop-shadow(0 0 2px #ffffff)
+        drop-shadow(0 0 6px #fff6c2)
+        drop-shadow(0 0 16px #ffbf00);
+    cursor: pointer;
+}
+
+#trial-scene .branch-ready,
+#trial-scene .branch-ready * {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+#trial-scene .branch-ready .invisible_element,
+#trial-scene .branch-ready .invisible_element * {
+    pointer-events: none;
+    cursor: default;
+}
+
 @keyframes support-flash {
     0% {
         filter:
@@ -435,13 +524,13 @@ html, body {
     0%, 100% {
         filter:
             drop-shadow(0 0 3px #ffffff)
-            drop-shadow(0 0 12px #ffd25a)
-            drop-shadow(0 0 24px #ff9f1a);
+            drop-shadow(0 0 12px var(--ladder-glow, #ffd25a))
+            drop-shadow(0 0 24px var(--ladder-glow, #ff9f1a));
     }
     50% {
         filter:
             drop-shadow(0 0 6px #ffffff)
-            drop-shadow(0 0 20px #ffe9a3)
-            drop-shadow(0 0 40px #ffb000);
+            drop-shadow(0 0 22px var(--ladder-glow, #ffe9a3))
+            drop-shadow(0 0 40px var(--ladder-glow, #ffb000));
     }
 }

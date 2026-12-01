@@ -72,15 +72,19 @@ class Actor {
 }
 
 class TrialController {
-    constructor({ stage, trialDoc, trial, createIcon, partnerName, onOutcome, onRewardLanded }) {
+    constructor({ stage, trialDoc, trial, createIcon, partnerName, playerName, onOutcome, onRewardLanded }) {
         this.stage = stage;
         this.trialDoc = trialDoc;
         this.trial = trial;
         this.createIcon = createIcon;
         this.partnerName = partnerName;
+        this.playerName = playerName || "";
         this.onOutcome = onOutcome;
         this.onRewardLanded = onRewardLanded || null;
 
+        this.support = isSupportCondition(trial.socialCondition);
+        this.efficient = !!trial.practice;
+        this.practiceOvertime = false;
         this.alive = true;
         this.resolved = false;
         this.phase = "walk";
@@ -91,6 +95,8 @@ class TrialController {
         this.dragging = false;
         this.snapped = false;
         this.dragOffset = 0;
+        this.walkDir = 0;
+        this.walkHold = 0;
         this.climbDone = false;
         this.climbStarted = false;
         this.branchDone = trial.socialCondition === "alone";
@@ -99,6 +105,9 @@ class TrialController {
         this.apples = [];
         this.clockPaused = false;
         this.clockPauseMark = 0;
+        this.clockFrozen = false;
+        this.supportSecured = false;
+        this.pullProgress = 0;
         this.bubble = null;
 
         this.onKeyDown = (event) => this.keyDown(event);
@@ -188,6 +197,7 @@ class TrialController {
         this.partnerStart = { x: clamp(besidePlayer, this.minX, this.maxX), y: this.playerStart.y };
         this.player.setFeet(this.playerStart.x, this.playerStart.y);
         this.partner.setFeet(this.partnerStart.x, this.partnerStart.y);
+        if (this.support) this.arrangeSupportRoles();
         if (this.trial.socialCondition !== "alone") this.buildVine();
         if (this.frame) this.scene.appendChild(this.frame);
 
@@ -205,6 +215,9 @@ class TrialController {
         const pivot = this.branch.querySelector("#branch_pivot_point");
         this.pivot = this.pointIn(this.branch.parentNode, pivot);
         this.branchRest = this.branch.getAttribute("transform") || "";
+        if (this.support) {
+            this.branch.addEventListener("pointerdown", (event) => this.onBranchPointer(event));
+        }
 
         const corner = GenParam.medalHeightPx / 2 + 36;
         this.cornerX = this.pictureX + corner;
@@ -222,10 +235,13 @@ class TrialController {
         this.mask.style.opacity = "0";
         this.root.appendChild(this.mask);
         this.mountMedal();
-        this.partnerScale = GenParam.partnerSequenceMs / this.cooperationAnimationMs();
+        this.partnerScale = this.efficient ? 1 : GenParam.partnerSequenceMs / this.cooperationAnimationMs();
         this.animationMs = GenParam.partnerSequenceMs;
         this.climbGateOpen = false;
         this.prepareAloneProps();
+        this.markLadderTargets();
+        this.showPlayerName();
+        if (this.trial.practice) this.showPartnerName();
     }
 
     pointIn(ancestor, circle) {
@@ -271,7 +287,7 @@ class TrialController {
     }
 
     mountMedal() {
-        const medal = cloneSvgById(this.trialDoc, "point_" + this.trial.rewardAmount + "_medal");
+        const medal = makePointMedal(this.trial.rewardAmount);
         this.medalSpin = el("g");
         this.medalInner = el("g");
         this.medalSpin.appendChild(this.medalInner);
@@ -321,28 +337,43 @@ class TrialController {
         this.hintClimb = el("g");
         this.hintWait = el("g");
         this.hintPick = el("g");
+        this.hintBranch = el("g");
+        this.hintPull = el("g");
+        this.hintPartnerPick = el("g");
         this.hintClimb.style.display = "none";
         this.hintWait.style.display = "none";
         this.hintPick.style.display = "none";
-        this.hint.append(this.hintMove, this.hintClimb, this.hintWait, this.hintPick);
+        this.hintBranch.style.display = "none";
+        this.hintPull.style.display = "none";
+        this.hintPartnerPick.style.display = "none";
+        this.hint.append(this.hintMove, this.hintClimb, this.hintWait, this.hintPick, this.hintBranch, this.hintPull, this.hintPartnerPick);
 
         this.keyCaps = {
             a: this.addKey(this.hintMove, "A", 689, cy, letterW, keyH),
             d: this.addKey(this.hintMove, "D", 763, cy, letterW, keyH),
             space: this.addKey(this.hintMove, "SPACE", 1021, cy, 148, keyH),
-            w: this.addKey(this.hintClimb, "W", 860, cy, letterW, keyH)
+            w: this.addKey(this.hintClimb, "W", 860, cy, letterW, keyH),
+            s: this.addKey(this.hintPull, "S", 860, cy, letterW, keyH)
         };
         this.bindPointerKey(this.keyCaps.a, "a");
         this.bindPointerKey(this.keyCaps.d, "d");
         this.bindPointerKey(this.keyCaps.space, "space");
+        this.bindPointerKey(this.keyCaps.s, "s");
         this.hintMove.appendChild(centerText("move", 848, cy, 28, "key-hint-caption"));
         this.hintMove.appendChild(centerText("drag ladder", 1188, cy, 28, "key-hint-caption"));
         this.hintClimb.appendChild(centerText("climb ladder", 1002, cy, 28, "key-hint-caption"));
-        const waitLine = this.trial.socialCondition === "alone"
-            ? "Let's wait for the wind to die down"
-            : "Let's wait for " + this.partnerName + " to help pull down a branch";
+        this.hintPull.appendChild(centerText("lower branch", 1002, cy, 28, "key-hint-caption"));
+        const helper = this.trial.practice ? "the computer" : this.partnerName;
+        const helperSentence = this.trial.practice ? "The computer" : this.partnerName;
+        const waitLine = this.support
+            ? "Climbing the ladder"
+            : this.trial.socialCondition === "alone"
+                ? "Let's wait for the wind to die down"
+                : "Let's wait for " + helper + " to help pull down a branch";
         this.hintWait.appendChild(centerText(waitLine, GenParam.screen.width / 2, cy, 32, "key-hint-caption"));
         this.hintPick.appendChild(centerText("Click to pick all apples", GenParam.screen.width / 2, cy, 32, "key-hint-caption"));
+        this.hintBranch.appendChild(centerText("Click the highlighted branch", GenParam.screen.width / 2, cy, 32, "key-hint-caption"));
+        this.hintPartnerPick.appendChild(centerText(helperSentence + " is picking the apples", GenParam.screen.width / 2, cy, 32, "key-hint-caption"));
         this.root.appendChild(this.hint);
     }
 
@@ -403,9 +434,17 @@ class TrialController {
         this.hintClimb.style.display = mode === "climb" ? "" : "none";
         this.hintWait.style.display = mode === "wait" ? "" : "none";
         this.hintPick.style.display = mode === "pick" ? "" : "none";
+        if (this.hintBranch) this.hintBranch.style.display = mode === "branch" ? "" : "none";
+        if (this.hintPull) this.hintPull.style.display = mode === "pull" ? "" : "none";
+        if (this.hintPartnerPick) this.hintPartnerPick.style.display = mode === "partner-pick" ? "" : "none";
     }
 
     updateClimbGate(now) {
+        if (this.support) {
+            if (!this.climbGateOpen) this.climbGateOpen = true;
+            if (this.playerAtLadder) this.beginClimb();
+            return;
+        }
         if (!this.climbGateOpen) {
             const sequenceDone = this.trial.socialCondition === "alone"
                 ? now >= this.t0 + this.animationMs
@@ -539,6 +578,7 @@ class TrialController {
         setKeyCapPressed(this.keyCaps.d, this.keys.has("d") || this.keys.has("arrowright"));
         setKeyCapPressed(this.keyCaps.space, this.keys.has("space"));
         setKeyCapPressed(this.keyCaps.w, this.keys.has("w") || this.keys.has("arrowup"));
+        if (this.keyCaps.s) setKeyCapPressed(this.keyCaps.s, this.keys.has("s"));
     }
 
     start() {
@@ -561,8 +601,9 @@ class TrialController {
         window.addEventListener("keyup", this.onKeyUp);
         window.addEventListener("blur", this.onBlur);
         this.stage.ownerSVGElement.focus();
-        if (this.trial.socialCondition !== "alone") this.runPartner().catch((error) => console.error(error));
-        if (this.fullPracticeGuide()) {
+        if (this.support) this.runSupportPartner().catch((error) => console.error(error));
+        else if (this.trial.socialCondition !== "alone") this.runPartner().catch((error) => console.error(error));
+        if (this.guidesPracticeActions()) {
             this.setClockPaused(true);
             this.showPracticeBubble("ladder");
         }
@@ -570,20 +611,29 @@ class TrialController {
     }
 
     fullPracticeGuide() {
-        return !!this.trial.practice && this.trial.practiceGuide !== "brief";
+        return !!this.trial.practice && this.trial.practiceGuide === "full";
+    }
+
+    guidesPracticeActions() {
+        const guide = this.trial.practiceGuide;
+        return !!this.trial.practice && (guide === "full" || guide === "support");
     }
 
     async guidePractice() {
-        const lines = practiceBubbleText(this.partnerName, this.trial);
+        const lines = practiceBubbleText(this.trial);
         const bubble = this.speechBubble();
         const blockKeys = (event) => {
             const key = event.key === " " ? "space" : event.key.toLowerCase();
-            if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "space"].indexOf(key) !== -1) {
+            if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s", "space"].indexOf(key) !== -1) {
                 event.preventDefault();
             }
         };
         window.addEventListener("keydown", blockKeys);
         try {
+            if (this.trial.practiceGuide === "support") {
+                await bubble.show({ target: this.partner.root, text: lines.partner, preferredSide: "left" });
+                return;
+            }
             if (!this.fullPracticeGuide()) {
                 const alone = this.trial.socialCondition === "alone";
                 const target = alone
@@ -608,14 +658,21 @@ class TrialController {
     }
 
     showPracticeBubble(step) {
-        const lines = practiceBubbleText(this.partnerName, this.trial);
-        const action = step === "ladder"
-            ? { target: this.playerLadder.group, text: lines.ladder, preferredSide: "up" }
-            : {
+        const lines = practiceBubbleText(this.trial);
+        let action;
+        if (step === "branch") {
+            action = { target: this.branch, text: lines.branch, preferredSide: "down" };
+        } else if (step === "pull") {
+            action = { target: this.keyCaps.s, text: lines.pull, preferredSide: "up" };
+        } else if (step === "ladder") {
+            action = { target: this.playerLadder.group, text: lines.ladder, preferredSide: "up" };
+        } else {
+            action = {
                 target: this.apples[Math.floor((this.apples.length - 1) / 2)],
                 text: lines.apples,
                 preferredSide: "left"
             };
+        }
         this.setClockPaused(true);
         this.speechBubble().show({
             target: action.target,
@@ -656,7 +713,7 @@ class TrialController {
     keyDown(event) {
         const key = event.key.toLowerCase();
         const name = key === " " ? "space" : key;
-        if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", "space"].indexOf(name) === -1) return;
+        if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", "s", "space"].indexOf(name) === -1) return;
         event.preventDefault();
         this.keyboardKeys.add(name);
         this.refreshInputKeys();
@@ -680,6 +737,7 @@ class TrialController {
         this.updateWind(now);
         this.updatePartnerIdle(now);
         if (this.phase === "walk") this.updatePlayer(dt);
+        if (this.phase === "pull") this.updateBranchPull(dt);
         this.updateTimer(now);
         if (this.alive && !this.resolved) requestAnimationFrame((time) => this.tick(time));
     }
@@ -689,9 +747,17 @@ class TrialController {
         if (this.keys.has("arrowleft") || this.keys.has("a")) direction -= 1;
         if (this.keys.has("arrowright") || this.keys.has("d")) direction += 1;
 
+        if (direction !== 0 && direction === this.walkDir) this.walkHold += dt;
+        else this.walkHold = direction === 0 ? 0 : dt;
+        this.walkDir = direction;
+
         if (direction !== 0) {
             this.player.setPose(direction < 0 ? "left" : "right");
-            const next = clamp(this.player.x + direction * this.speed * dt, this.minX, this.maxX);
+            const ramp = GenParam.walkBoostRampMs / 1000;
+            const along = ramp > 0 ? clamp(this.walkHold / ramp, 0, 1) : 1;
+            const eased = along * along * (3 - 2 * along);
+            const boost = lerp(1, GenParam.walkBoost, eased);
+            const next = clamp(this.player.x + direction * this.speed * boost * dt, this.minX, this.maxX);
             this.player.setFeet(next, this.player.y);
         }
 
@@ -724,9 +790,28 @@ class TrialController {
         return Math.hypot(base.x - this.playerTreeBase.x, base.y - this.playerTreeBase.y) <= GenParam.snapDistancePx / this.scale;
     }
 
+    markLadderTargets() {
+        const playerGlow = this.outfitGlow(this.player, "#ff9f1a");
+        const partnerGlow = this.trial.practice ? "#9a9a9a" : this.outfitGlow(this.partner, "#9b4dff");
+        this.playerLadder.group.style.setProperty("--ladder-glow", playerGlow);
+        this.partnerLadder.group.style.setProperty("--ladder-glow", partnerGlow);
+        this.partner.inner.style.setProperty("--ladder-glow", partnerGlow);
+        this.playerLadder.group.classList.add("ladder-target");
+        if (this.trial.socialCondition !== "alone") {
+            this.partnerLadder.group.classList.add("partner-target");
+        }
+    }
+
+    outfitGlow(actor, fallback) {
+        const jacket = actor.inner && actor.inner.querySelector(".jacket");
+        const fill = jacket && (jacket.style.fill || jacket.getAttribute("fill"));
+        return fill || fallback;
+    }
+
     setLadderStyle(mode) {
         this.playerLadder.group.classList.toggle("ladder-near", mode === "near");
         this.playerLadder.group.classList.toggle("ladder-held", mode === "held");
+        if (!mode && this.snapped) this.playerLadder.group.classList.remove("ladder-target");
     }
 
     snapLadder() {
@@ -768,6 +853,10 @@ class TrialController {
         await this.moveActor(this.player, top.x, top.y, GenParam.climbDurationMs);
         if (!this.alive || this.resolved) return;
         this.climbDone = true;
+        if (this.support) {
+            await this.readyBranchGrab();
+            return;
+        }
         this.showHint("pick");
         this.enableApplesIfReady();
     }
@@ -780,7 +869,7 @@ class TrialController {
     }
 
     async runPartner() {
-        this.applyPartnerPacing();
+        if (!this.efficient) this.applyPartnerPacing();
         this.partner.inner.classList.add("partner-active");
         this.showPartnerName();
         const foot = this.partnerLadder.basePoint();
@@ -797,7 +886,7 @@ class TrialController {
         const partnerY = this.partner.y;
         if (Math.abs(dx) > 1) this.partner.setPose(dx < 0 ? "left" : "right");
         const ms = this.partnerMs(Math.hypot(dx, dy) / this.speed * 1000);
-        const dragPlan = this.buildControlPlan("drag");
+        const dragPlan = this.efficient ? null : this.buildControlPlan("drag");
         await tween(ms, (t) => {
             const base = this.controlPoint(from.x, from.y, from.x + dx, from.y + dy, t, dragPlan);
             this.partnerLadder.placeBase(base.x, base.y);
@@ -810,6 +899,7 @@ class TrialController {
         if (!this.alive || this.resolved) return;
         this.partnerLadder.placeBase(this.partnerTreeBase.x, this.partnerTreeBase.y);
         this.partner.setFeet(this.partnerTreeBase.x, this.partnerTreeBase.y);
+        this.partnerLadder.group.classList.remove("partner-target");
         this.partner.setPose("back");
         const top = this.partnerLadder.topPoint();
         await this.moveActor(this.partner, top.x, top.y, this.partnerMs(GenParam.partnerClimbMs));
@@ -844,6 +934,7 @@ class TrialController {
         this.setVine(GenParam.vineSagTaut);
         this.partner.inner.classList.remove("partner-active");
         this.partnerLadder.group.classList.remove("partner-held");
+        this.partnerLadder.group.classList.remove("partner-target");
         this.branch.classList.add("support-flash");
         this.apples.forEach((apple) => apple.classList.add("support-flash"));
         this.fadePartnerName();
@@ -852,7 +943,7 @@ class TrialController {
     }
 
     setBranchPose(angle, shiftT) {
-        const slide = this.trial.socialCondition === "cooperation-required" ? shiftT : 0;
+        const slide = (this.trial.socialCondition === "cooperation-required" || this.trial.socialCondition === "support_high") ? shiftT : 0;
         const dx = GenParam.branchShiftX * slide;
         const dy = GenParam.branchShiftY * slide;
         const motion = "translate(" + dx + " " + dy + ") rotate(" + angle + " " + this.pivot.x + " " + this.pivot.y + ")";
@@ -896,6 +987,225 @@ class TrialController {
         };
     }
 
+    playerHand() {
+        return {
+            x: this.player.x - 18,
+            y: this.player.y - this.player.height * 0.46
+        };
+    }
+
+    // The player takes the ladder on the right and lowers the branch.
+    // The partner takes the ladder on the left and picks.
+    arrangeSupportRoles() {
+        const playerRig = this.partnerLadder;
+        const helperRig = this.playerLadder;
+        this.playerLadder = playerRig;
+        this.partnerLadder = helperRig;
+        const playerTarget = this.partnerTreeBase;
+        this.partnerTreeBase = this.playerTreeBase;
+        this.playerTreeBase = playerTarget;
+        const home = this.partnerLadder.basePoint();
+        this.partnerLadderHome = { x: home.x, y: home.y };
+        this.ladderGroundY = this.playerLadder.basePoint().y;
+        const spot = this.pointIn(this.scene, this.scene.querySelector("#partner_starting_point"));
+        this.partnerStart = { x: clamp(spot.x, this.minX, this.maxX), y: spot.y };
+        this.partner.setFeet(this.partnerStart.x, this.partnerStart.y);
+        this.partner.setPose("left");
+    }
+
+    async readyBranchGrab() {
+        if (!this.alive || this.resolved) return;
+        this.phase = "grab-branch";
+        this.player.setPose("back");
+        this.highlightBranch(true);
+        this.showHint("branch");
+        if (this.guidesPracticeActions()) this.showPracticeBubble("branch");
+    }
+
+    highlightBranch(on) {
+        if (!this.branch) return;
+        this.branch.classList.toggle("branch-ready", !!on);
+    }
+
+    onBranchPointer(event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        if (!this.alive || this.resolved || this.phase !== "grab-branch") return;
+        this.phase = "descend";
+        this.highlightBranch(false);
+        if (this.bubble) this.bubble.hide(true);
+        if (this.trial.practice) this.setClockPaused(false);
+        this.descendForPull().catch((error) => console.error(error));
+    }
+
+    async descendForPull() {
+        this.setVine(GenParam.vineSagHold);
+        await tween(GenParam.vineAppearMs, (t) => {
+            this.vine.style.opacity = String(t);
+            this.setVine(GenParam.vineSagHold);
+        }, () => this.alive && !this.resolved);
+        if (!this.alive || this.resolved) return;
+        const base = this.playerLadder.basePoint();
+        const fromX = this.player.x;
+        const fromY = this.player.y;
+        this.player.setPose("back");
+        await tween(GenParam.partnerDescentMs, (t) => {
+            this.player.setFeet(lerp(fromX, base.x, t), lerp(fromY, base.y, t));
+            this.setVine(GenParam.vineSagHold);
+        }, () => this.alive && !this.resolved);
+        if (!this.alive || this.resolved) return;
+        this.player.setPose("left");
+        this.phase = "pull";
+        this.pullProgress = 0;
+        this.showHint("pull");
+        this.setVine(GenParam.vineSagHold);
+        if (this.guidesPracticeActions()) this.showPracticeBubble("pull");
+    }
+
+    updateBranchPull(dt) {
+        if (this.branchDone || this.resolved || this.phase !== "pull") return;
+        const held = this.keys.has("s");
+        if (held && this.clockPaused) {
+            if (this.bubble) this.bubble.hide(true);
+            this.setClockPaused(false);
+        }
+        if (held && this.pullProgress < 1) {
+            const duration = GenParam.vinePullMs / 1000;
+            this.pullProgress = Math.min(1, this.pullProgress + dt / duration);
+        }
+        const t = this.pullProgress;
+        this.setBranchPose(GenParam.branchRotationDeg * t, t);
+        this.setVine(lerp(GenParam.vineSagHold, GenParam.vineSagTaut, t));
+        if (t >= 1) this.lockSupportBranch();
+    }
+
+    lockSupportBranch() {
+        if (this.branchDone || this.resolved) return;
+        this.pullProgress = 1;
+        this.setBranchPose(GenParam.branchRotationDeg, 1);
+        this.setVine(GenParam.vineSagTaut);
+        this.branchDone = true;
+        this.supportSecured = true;
+        this.phase = "partner-pick";
+        this.clockFrozen = true;
+        if (!this.practiceOvertime) this.setClockWarning(false);
+        this.highlightBranch(false);
+        this.branch.classList.add("support-flash");
+        this.showHint("partner-pick");
+        if (this.bubble) this.bubble.hide(true);
+    }
+
+    async runSupportPartner() {
+        this.partner.inner.classList.add("partner-active");
+        this.showPartnerName();
+        const foot = this.partnerLadder.basePoint();
+        await this.walkTo(this.partner, foot.x, foot.y, this.speed);
+        if (!this.alive || this.resolved) return;
+        await this.dragSupportLadder();
+        if (!this.alive || this.resolved) return;
+        this.partner.setPose("back");
+        await this.waitUntil(() => this.branchDone);
+        if (!this.alive || this.resolved || !this.branchDone) return;
+        await this.partnerClimbAndPick();
+    }
+
+    async dragSupportLadder() {
+        this.partnerLadder.group.classList.add("partner-held");
+        const from = this.partnerLadder.basePoint();
+        const dx = this.partnerTreeBase.x - from.x;
+        const dy = this.partnerTreeBase.y - from.y;
+        const partnerX = this.partner.x;
+        const partnerY = this.partner.y;
+        if (Math.abs(dx) > 1) this.partner.setPose(dx < 0 ? "left" : "right");
+        const ms = Math.hypot(dx, dy) / this.speed * 1000;
+        const dragPlan = this.efficient ? null : this.buildControlPlan("drag");
+        await tween(ms, (t) => {
+            const base = this.controlPoint(from.x, from.y, from.x + dx, from.y + dy, t, dragPlan);
+            this.partnerLadder.placeBase(base.x, base.y);
+            const step = this.controlPoint(partnerX, partnerY, partnerX + dx, partnerY + dy, t, dragPlan);
+            this.faceHorizontal(this.partner, step.x);
+            this.partner.setFeet(step.x, step.y);
+        }, () => this.alive && !this.resolved);
+        if (!this.alive || this.resolved) return;
+        this.partnerLadder.placeBase(this.partnerTreeBase.x, this.partnerTreeBase.y);
+        this.partner.setFeet(this.partnerTreeBase.x, this.partnerTreeBase.y);
+        this.partnerLadder.group.classList.remove("partner-held");
+        this.partnerLadder.group.classList.remove("partner-target");
+    }
+
+    waitUntil(predicate) {
+        return new Promise((resolve) => {
+            const step = () => {
+                if (!this.alive || this.resolved || predicate()) resolve();
+                else requestAnimationFrame(step);
+            };
+            step();
+        });
+    }
+
+    scenePointOf(node) {
+        const box = node.getBBox();
+        const point = this.stage.ownerSVGElement.createSVGPoint();
+        point.x = box.x + box.width / 2;
+        point.y = box.y + box.height / 2;
+        const from = node.getScreenCTM();
+        const to = this.scene.getScreenCTM();
+        if (!from || !to) return { x: this.partner.x, y: this.partner.y };
+        const local = point.matrixTransform(from).matrixTransform(to.inverse());
+        return { x: local.x, y: local.y };
+    }
+
+    ladderPointForY(ladder, y) {
+        const base = ladder.basePoint();
+        const top = ladder.topPoint();
+        const span = top.y - base.y;
+        if (Math.abs(span) < 0.001) return top;
+        const t = clamp((y - base.y) / span, 0, 1);
+        return {
+            x: lerp(base.x, top.x, t),
+            y: lerp(base.y, top.y, t)
+        };
+    }
+
+    async partnerClimbAndPick() {
+        const top = this.partnerLadder.topPoint();
+        let aim = top;
+        if (this.trial.socialCondition === "support_low" && this.apples.length) {
+            const spots = this.apples.map((apple) => this.scenePointOf(apple));
+            const avgY = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length;
+            aim = this.ladderPointForY(this.partnerLadder, avgY + this.partner.height * 0.42);
+        }
+        this.partner.setPose("back");
+        await this.moveActor(this.partner, aim.x, aim.y, GenParam.partnerClimbMs);
+        if (!this.alive || this.resolved) return;
+        this.fadePartnerName();
+        const order = this.apples.slice().sort((a, b) => this.scenePointOf(a).x - this.scenePointOf(b).x);
+        for (let i = 0; i < order.length; i++) {
+            if (!this.alive || this.resolved) return;
+            this.partner.setPose("back");
+            await wait(160);
+            if (!this.alive || this.resolved) return;
+            this.collectApple(order[i]);
+            await wait(220);
+        }
+        if (!this.alive || this.resolved) return;
+        this.partner.setPose("back");
+        this.partner.inner.classList.remove("partner-active");
+        this.succeed();
+    }
+
+    collectApple(apple) {
+        if (!apple || apple.dataset.picked === "1") return;
+        apple.dataset.picked = "1";
+        apple.classList.remove("apple-ready");
+        apple.style.pointerEvents = "none";
+        apple.style.transition = "opacity " + GenParam.appleFadeMs + "ms linear";
+        apple.style.opacity = "0";
+        this.picked += 1;
+    }
+
     branchPoint(local) {
         const point = this.stage.ownerSVGElement.createSVGPoint();
         point.x = local.x;
@@ -906,7 +1216,7 @@ class TrialController {
     }
 
     setVine(sag) {
-        const hand = this.partnerHand();
+        const hand = this.support ? this.playerHand() : this.partnerHand();
         const knot = this.branchPoint(this.knotLocal);
         const bow = this.branchPoint(this.loopBowLocal);
         const back = this.branchPoint(this.loopEndLocal);
@@ -937,16 +1247,31 @@ class TrialController {
         };
     }
 
-    showPartnerName() {
-        const label = centerText(this.partnerName, 0, -(this.partner.height + 8), 8, "partner-name");
+    showPlayerName() {
+        if (this.playerLabel) return;
+        const name = (this.playerName || "").trim();
+        const text = name ? name + " (you)" : "You";
+        const size = text.length > 18 ? 8 : 10;
+        const label = centerText(text, 0, -(this.player.height + 10), size, "player-name");
         label.setAttribute("stroke", "#ffffff");
-        label.setAttribute("stroke-width", "1.4");
+        label.setAttribute("stroke-width", "2");
+        label.setAttribute("paint-order", "stroke fill");
+        this.player.root.appendChild(label);
+        this.playerLabel = label;
+    }
+
+    showPartnerName() {
+        if (this.partnerLabel) return;
+        const label = centerText(this.partnerName, 0, -(this.partner.height + 10), 11, "partner-name");
+        label.setAttribute("stroke", "#ffffff");
+        label.setAttribute("stroke-width", "2");
         label.setAttribute("paint-order", "stroke fill");
         this.partner.root.appendChild(label);
         this.partnerLabel = label;
     }
 
     fadePartnerName() {
+        if (this.trial.practice) return;
         const label = this.partnerLabel;
         if (!label) return;
         tween(GenParam.fadeMs, (t) => {
@@ -1063,7 +1388,7 @@ class TrialController {
             actor.setFeet(x, y);
             return;
         }
-        await this.moveActor(actor, x, y, distance / (speed || this.speed) * 1000, actor === this.partner ? "walk" : null);
+        await this.moveActor(actor, x, y, distance / (speed || this.speed) * 1000, actor === this.partner && !this.efficient ? "walk" : null);
     }
 
     moveActor(actor, x, y, ms, human) {
@@ -1136,6 +1461,7 @@ class TrialController {
     }
 
     controlPoint(fromX, fromY, toX, toY, t, plan) {
+        if (!plan) return { x: lerp(fromX, toX, t), y: lerp(fromY, toY, t) };
         const u = this.samplePlan(plan, t);
         const along = clamp(u, 0, 1);
         const over = u > 1 ? u - 1 : 0;
@@ -1146,6 +1472,7 @@ class TrialController {
     }
 
     enableApplesIfReady() {
+        if (this.support) return;
         if (!this.climbDone || !this.branchDone || this.resolved) return;
         const starting = this.phase !== "pick";
         this.phase = "pick";
@@ -1154,6 +1481,10 @@ class TrialController {
     }
 
     pickApple(apple, event) {
+        if (this.support && this.phase === "grab-branch" && this.branch && this.branch.contains(apple)) {
+            this.onBranchPointer(event);
+            return;
+        }
         event.stopPropagation();
         if (this.resolved || !apple.classList.contains("apple-ready") || apple.dataset.picked === "1") return;
         apple.dataset.picked = "1";
@@ -1166,14 +1497,23 @@ class TrialController {
     }
 
     updateTimer(now) {
+        if (this.clockFrozen || this.supportSecured || this.practiceOvertime) return;
         if (this.clockPaused) return;
         const elapsed = now - this.t0;
         const timeout = StimulusSettings.trialTimeoutMs;
         const left = timeout - elapsed;
-        this.updateClockWarning(now, left);
         const fraction = 1 - elapsed / timeout;
         this.ring.setAttribute("stroke-dashoffset", String(this.clockLength * (1 - Math.max(0, fraction))));
-        if (elapsed >= timeout) this.fail();
+        if (elapsed >= timeout) {
+            this.setClockWarning(true);
+            if (this.trial.practice) {
+                this.practiceOvertime = true;
+                return;
+            }
+            this.fail();
+            return;
+        }
+        this.updateClockWarning(now, left);
     }
 
     updateClockWarning(now, left) {
@@ -1211,13 +1551,15 @@ class TrialController {
         this.resolved = true;
         this.phase = "resolve";
         if (this.bubble) this.bubble.hide(true);
-        this.clock.remove();
+        const inTime = !this.practiceOvertime;
         const result = {
             completionTimeMs: this.elapsedMs(),
-            rewardObtained: true
+            rewardObtained: inTime
         };
         this.onOutcome(result);
-        this.playReward().then(() => this.close(result));
+        if (inTime) this.clock.remove();
+        const ending = inTime ? this.playReward() : this.playFail();
+        ending.then(() => this.close(result));
     }
 
     fail() {
@@ -1225,6 +1567,8 @@ class TrialController {
         this.resolved = true;
         this.phase = "resolve";
         if (this.bubble) this.bubble.hide(true);
+        this.highlightBranch(false);
+        if (this.partner && this.partner.inner) this.partner.inner.classList.remove("partner-active");
         this.stopWind();
         const result = {
             completionTimeMs: this.elapsedMs(),

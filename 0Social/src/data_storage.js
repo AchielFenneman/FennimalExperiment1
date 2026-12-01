@@ -162,6 +162,7 @@ class DataController {
         if (!saved) return;
         cast.player.gender = saved.player.gender;
         cast.player.colors = Object.assign({}, saved.player.colors);
+        cast.player.name = saved.player.name || "";
         cast.partner.gender = saved.partner.gender;
         cast.partner.colors = Object.assign({}, saved.partner.colors);
         cast.partner.name = saved.partner.name;
@@ -171,7 +172,8 @@ class DataController {
         this.experimentData.cast = {
             player: {
                 gender: cast.player.gender,
-                colors: Object.assign({}, cast.player.colors)
+                colors: Object.assign({}, cast.player.colors),
+                name: cast.player.name || ""
             },
             partner: {
                 gender: cast.partner.gender,
@@ -203,9 +205,10 @@ class DataController {
 
     recordTrial(entry) {
         const accepted = entry.accepted === true;
+        const cost = entry.decidedBy === "partner" ? 0 : rejectionCostAmount();
         const pointsAwarded = entry.completedInTime
             ? entry.rewardAmount
-            : (accepted ? 0 : -StimulusSettings.rejectCost);
+            : (accepted || !cost ? 0 : -cost);
         this.trials.push({
             blockNumber: entry.blockIndex == null ? null : entry.blockIndex + 1,
             trialNumber: entry.trialIndex == null ? null : entry.trialIndex + 1,
@@ -216,7 +219,8 @@ class DataController {
             completionTimeMs: accepted && entry.completionTimeMs != null ? entry.completionTimeMs : null,
             completedInTime: accepted && entry.completedInTime === true,
             pointsAwarded: pointsAwarded,
-            practice: !!entry.practice
+            practice: !!entry.practice,
+            decidedBy: entry.decidedBy || null
         });
         this.totalPoints += pointsAwarded;
         this.storeAllData(false);
@@ -447,6 +451,3 @@ function showStudyCompletedScreen(message) {
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 }
-
-
-console.log("..... READY")

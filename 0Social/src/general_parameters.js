@@ -13,6 +13,14 @@ const GenParam = {
     },
 
     offerDelayMs: [2000, 2500],
+    // The partner's hourglass becomes a check on its own, starting when the ready screen appears.
+    // The wider range opens a day. The shorter one is before a trial. A slow Ready press can land after the partner is already set.
+    readyIntroPartnerMs: [300, 1500],
+    readyPartnerMs: [100, 700],
+    readySettleMs: 500,
+    // Hidden helping offers: look at the question mark, then show the partner's choice.
+    supportOfferLookMs: 700,
+    supportOfferHoldMs: 1500,
     appleFadeMs: 500,
     ladderSnapPauseMs: 500,
     partnerSequenceMs: 6000,
@@ -29,7 +37,13 @@ const GenParam = {
     vinePullBeatMs: 400,
     partnerClimbMs: 620,
     climbDurationMs: 900,
-    walkSpeedPxPerSec: 420,
+    walkSpeedPxPerSec: 540,
+    // Holding one direction eases the walk up to this multiple. Releasing or turning around starts again at 1x.
+    walkBoost: 2,
+    walkBoostRampMs: 800,
+    // Matching beat before the partner is shown. The hourglass is replaced by a check, then the screen holds.
+    matchWaitMs: [200, 1500],
+    matchSettleMs: 500,
     // Partner travel still lasts the same time. The irregularity is late presses, brief releases, and a small horizontal overshoot or undershoot.
     // A rare mistake adds a fixed beat; the rest of that sequence is sped up so the total stays partnerSequenceMs.
     partnerControl: {
@@ -300,6 +314,27 @@ function drawWrappedParagraphs(parent, paragraphs, x, y, maxWidth, fontSize, lea
     return baseline + fontSize / 2;
 }
 
+function makeNameField(x, y, width, height, onInput) {
+    const frame = el("foreignObject", {
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        class: "player-name-frame"
+    });
+    const field = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
+    field.type = "text";
+    field.className = "player-name-input";
+    field.maxLength = 16;
+    field.placeholder = "Type your name";
+    field.setAttribute("aria-label", "Your name");
+    field.autocomplete = "off";
+    field.spellcheck = false;
+    field.addEventListener("input", () => onInput(field.value));
+    frame.appendChild(field);
+    return frame;
+}
+
 function makeTextArea(x, y, width, height, onInput, label) {
     const frame = el("foreignObject", {
         x: x,
@@ -346,6 +381,60 @@ function makeBeliefSlider(x, y, width, height, value, onInput, label) {
     wrap.append(field, ends);
     frame.appendChild(wrap);
     return frame;
+}
+
+// Stand-in reward medal: a number centered in a circle. Drawn for whatever amount
+// the trial uses, so the reward list can change without new medal art.
+// Lowest is bronze, the middle value is silver, high is gold, and the top value is crystal blue.
+let pointMedalSerial = 0;
+
+function medalPalette(amount) {
+    const levels = (typeof StimulusSettings !== "undefined" && StimulusSettings.rewardLevels) || {};
+    const palette = {
+        lowest: { fill: "#cd7f32", stroke: "#7a4518", ink: "#3e2412" },
+        low: { fill: "#d7a36a", stroke: "#8d5a2b", ink: "#3e2412" },
+        medium: { fill: "#e6e9ee", stroke: "#8d949e", ink: "#2c333b" },
+        high: { fill: "#f4d36a", stroke: "#b8860b", ink: "#5c3d08" },
+        highest: { crystal: true, stroke: "#2f7eb8", ink: "#12344f" }
+    };
+    const names = Object.keys(levels);
+    for (let i = 0; i < names.length; i++) {
+        if (Number(levels[names[i]]) === Number(amount) && palette[names[i]]) return palette[names[i]];
+    }
+    return palette.high;
+}
+
+function makePointMedal(amount) {
+    const style = medalPalette(amount);
+    const group = el("g", { class: "point-medal" });
+    const radius = 50;
+    let fill = style.fill;
+    if (style.crystal) {
+        const id = "medal-crystal-" + (pointMedalSerial++);
+        const defs = el("defs");
+        const grad = el("radialGradient", { id: id, cx: "36%", cy: "32%", r: "78%" });
+        grad.appendChild(el("stop", { offset: "0%", "stop-color": "#ffffff" }));
+        grad.appendChild(el("stop", { offset: "42%", "stop-color": "#d9f3ff" }));
+        grad.appendChild(el("stop", { offset: "100%", "stop-color": "#5aa6dc" }));
+        defs.appendChild(grad);
+        group.appendChild(defs);
+        fill = "url(#" + id + ")";
+    }
+    group.appendChild(el("circle", {
+        cx: 0,
+        cy: 0,
+        r: radius,
+        fill: fill,
+        stroke: style.stroke,
+        "stroke-width": 6
+    }));
+    const text = String(amount);
+    const label = centerText(text, 0, 0, text.length > 1 ? 36 : 48, "point-medal-label");
+    label.setAttribute("fill", style.ink);
+    label.setAttribute("font-weight", "700");
+    label.style.pointerEvents = "none";
+    group.appendChild(label);
+    return group;
 }
 
 // Small point token for the Reject button. Drawn directly so the amount stays readable at button size.

@@ -4,60 +4,94 @@
 const StimulusSettings = {
     // Firestore collection for attempt documents. Claims live in {code}_claims.
     experimentCode: "social_dm",
-    trialTimeoutMs: 10000,
+    // Harvest clock, counted from when the trial opens. The partner's opening
+    // sequence is separate and does not change with this.
+    trialTimeoutMs: 9500,
     // Waiting screen before an offer is presented.
     daySearchText: "Searching for trees with ripe apples",
 
     // Medal values. The legend lists these, and each day's reward counts refer to these names.
     rewardLevels: {
-        low: 5,
-        medium: 10,
-        high: 20
+        lowest: 4,
+        low: 6,
+        medium: 8,
+        high: 10,
+        highest: 15
     },
 
-    // One entry per day. This pass is four harvest days of 15 accepted trials each.
-    // Practice is a separate block and is not one of these days.
-    // dayLength is how many accepted harvests fill the sun's path.
-    // rewardCounts is how often each reward appears for every social condition.
-    // The offer set crosses that profile with alone, cooperation-required, and
-    // cooperation-optional, so the three trial types are equally common and share
-    // the same rewards. That set is shuffled once per day at the start of the experiment.
+    // One entry per day. The first day is helping: the partner accepts or rejects,
+    // and the offer details stay hidden. The next two days are harvest days, where
+    // the participant sees the offer and decides. Practice is separate and is not a day.
+    // dayLength is how many accepted trials fill the sun's path.
+    // rewardCounts is how often each reward appears for every social condition on that day.
+    // A day with socialConditions uses that list. A harvest day uses alone,
+    // cooperation-required, and cooperation-optional.
     // A rejected offer spends a place in the set and does not fill the day. When the
     // set runs out first, it is shuffled again and presented from the start.
-    // One 20, three 10s, and one 5 for each of the three conditions: 15 offers.
+    // Helping day: one of each magnitude for support_low and support_high, so 10 offers.
+    // Harvest day: one of each magnitude for each of the three conditions, so 15 offers.
     blocks: [
-        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } },
-        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } },
-        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } },
-        { dayLength: 10, rewardCounts: { high: 1, medium: 3, low: 1 } }
+        {
+            blockType: "support",
+            dayLength: 10,
+            socialConditions: ["support_low", "support_high"],
+            rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1, highest: 1 }
+        },
+        { blockType: "picker", dayLength: 15, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1, highest: 1 } },
+        { blockType: "picker", dayLength: 15, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1, highest: 1 } }
     ],
 
-    // Practice is its own block, played after the instructions and before the harvest days.
-    // It is not included in the harvest-day count at the start. A successful practice adds its reward.
-    // The first trial keeps every instruction box. Later trials only point out what changed.
-    // The full script describes cooperation-required, so that trial stays first.
+    // Five practice trials before the days, played with the COMPUTER stand-in.
+    // A success adds its reward. The first trial keeps every instruction box.
+    // The first helping trial teaches the branch. The last trial only points out the lower apples.
     practiceBlock: {
         enabled: true,
         rewardAmount: 10,
         trials: [
-            { socialCondition: "cooperation-required", guide: "full" },
+            { socialCondition: "alone", guide: "full" },
+            { socialCondition: "cooperation-required", guide: "brief" },
             { socialCondition: "cooperation-optional", guide: "brief" },
-            { socialCondition: "alone", guide: "brief" }
+            { socialCondition: "support_high", guide: "support" },
+            { socialCondition: "support_low", guide: "brief" }
         ]
     },
+
+    // Stand-in for the practice trials. Same gender as the real partner.
+    // Skin, hair, and outfit are gray.
+    computerPartner: {
+        name: "COMPUTER",
+        colors: {
+            skin: "#c4c4c4",
+            hair: "#8d8d8d",
+            shirt: "#f3f3f3",
+            jacket: "#9e9e9e",
+            lapel: "#737373",
+            pants: "#808080",
+            shoes: "#5c5c5c"
+        }
+    },
+
+    // Hidden helping-day offers. The partner accepts when the reward is at least this.
+    // 4 and 6 are rejected. 8, 10, and 15 are accepted.
+    supportPartnerAcceptAtOrAbove: 8,
 
     // Stand-in shown on the partner screen for pilots. Swap in a live id later.
     partnerPilot: {
         prolificId: "64b7e2a19c0f4d583a6e91c0"
     },
 
-    // Taken off the point total each time an offer is rejected. The first offer points this out.
-    rejectCost: 1,
+    // Points taken off the total when an offer is rejected. The instructions and the
+    // first-offer caption mention it only when a cost is set.
+    // false or 0: rejection is free. A positive number is the cost in points.
+    cost_of_rejection: false,
 
     conditions: {
         alone: { apples: "middle_apple", swatch: "#e23b3b" },
         "cooperation-required": { apples: "upper_apple", swatch: "#2f6fed" },
-        "cooperation-optional": { apples: "middle_apple", swatch: "#2f9e4f" }
+        "cooperation-optional": { apples: "middle_apple", swatch: "#2f9e4f" },
+        // Helping trials. The player lowers the branch. The partner picks.
+        support_low: { apples: "lower_apple", swatch: "#e07a2f", role: "support" },
+        support_high: { apples: "upper_apple", swatch: "#6b4fd8", role: "support" }
     },
 
     // Completion code: one word from each list, then the bonus in GBP pence.
@@ -104,12 +138,33 @@ function partnerIntroText(name) {
     return name + " will be your partner for this experiment";
 }
 
-function partnerRoleText(name) {
-    return name + " is a real participant, playing the role of your partner.";
+function partnerIdLineParts(name) {
+    const id = String(StimulusSettings.partnerPilot.prolificId || "");
+    const cut = Math.ceil(id.length / 2);
+    return {
+        clear: name + " is a real participant, prolific ID: " + id.slice(0, cut),
+        blurred: id.slice(cut)
+    };
 }
 
-function partnerProlificIdText() {
-    return "Prolific ID: " + StimulusSettings.partnerPilot.prolificId;
+function trialLimitText() {
+    const seconds = StimulusSettings.trialTimeoutMs / 1000;
+    const shown = Math.round(seconds * 10) / 10;
+    const label = Number.isInteger(shown) ? String(shown) : shown.toFixed(1);
+    return label + " " + (shown === 1 ? "second" : "seconds");
+}
+
+function overviewInstructionParagraphs() {
+    return [
+        "You earn points by harvesting apples. Your bonus is " + bonusRateText() + ".",
+        "You will practice with a computer first, so you can learn the task. After the practice, you are matched with a partner for the rest of the experiment.",
+        "An offer shows a reward, where the apples are, and whether Partner takes part. Sometimes you pick the apples. Sometimes you lower a branch so they can be picked. Each trial lasts " + trialLimitText() + "."
+    ];
+}
+
+function overviewPartnerLegendText(helping) {
+    if (helping) return "Partner takes part in this harvest.";
+    return "A strong wind is blowing. Partner can't help, and you wait a short while for the wind to die down.";
 }
 
 function bonusRateText() {
@@ -125,20 +180,22 @@ function bonusMoneyText(amount, currency) {
     });
 }
 
-function instructionsParagraphs(blockCount, partner) {
-    const count = blockCount || 1;
-    const dayWord = count === 1 ? "day" : "days";
-    const during = count === 1 ? "During this day" : "During these days";
-    const seconds = Math.round(StimulusSettings.trialTimeoutMs / 1000);
-    const secondWord = seconds === 1 ? "second" : "seconds";
-    const subject = partner.gender === "female" ? "She" : "He";
+function blockInstructionParagraphs(block, partner, blockIndex, blockCount) {
     const pronoun = partner.gender === "female" ? "she" : "he";
+    const day = "This is day " + (blockIndex + 1) + " of " + blockCount + ".";
+    const limit = trialLimitText();
+    if (isSupportBlock(block)) {
+        return [
+            day + " Your goal is still to earn as many points as possible. You earn a bonus of " + bonusRateText() + ".",
+            "You will not see the details of an offer. A question mark stands in for the reward, the apples, and who would be picking. " + partner.name + " accepts or rejects.",
+            "When " + partner.name + " accepts, you have " + limit + " to lower the branch. Drag the ladder on the right to the tree, climb it, click the branch, climb down, and hold S. " + partner.name + " then picks the apples. If the branch is not down in time, you earn nothing. Once it is down, " + pronoun + " can finish picking even if that runs past the clock."
+        ];
+    }
+    const cost = rejectCostSentence();
     return [
-        "Your goal is to earn as many points as possible. You can earn points for each successful harvest. The number of points you collect throughout the experiment determines your bonus - so the more you harvest, the more you get paid. You will earn a bonus of " + bonusRateText() + ".",
-        "The task lasts " + count + " " + dayWord + ". " + during + " you will harvest apples. You will practice each kind of harvest first. Practice does not count as a harvest day.",
-        "Each harvest has to be completed in " + seconds + " " + secondWord + ": this means you need to drag the ladder and pick the apples before the time runs out. If you take longer than " + seconds + " " + secondWord + ", the harvest fails, and you don't earn a reward.",
-        partner.name + " will assist you during the harvest. " + subject + " will happily help you whenever " + pronoun + " is available.",
-        "Before you accept or reject you will get some information for each offer. Specifically, 3 pieces of information: the amount of points earned for the task, where are the apples, and whether your partner participates in this harvest. " + rejectCostSentence()
+        day + " The points you collect determine your bonus. You earn " + bonusRateText() + ".",
+        "Before you accept or reject, you will see the reward, where the apples are, and whether " + partner.name + " takes part." + (cost ? " " + cost : ""),
+        "Each harvest has to be completed in " + limit + ". Drag the ladder and pick the apples before the time runs out. If you take longer, you earn nothing. " + partner.name + " helps when " + pronoun + " is available."
     ];
 }
 
@@ -148,7 +205,10 @@ function rewardLegendText(points) {
 
 function appleLegendText(row) {
     if (row === "upper") {
-        return "The apples are up high, but your partner will help you reach them.";
+        return "The apples are up high. A branch has to come down before they can be picked.";
+    }
+    if (row === "lower") {
+        return "These apples are low on the tree. Your partner picks them after you lower the branch.";
     }
     return "These apples are in the middle of the tree, you can reach them by climbing on the ladder.";
 }
@@ -159,16 +219,38 @@ function partnerLegendText(name, helping) {
 }
 
 function dayClockBubbleText() {
-    return "Accepted harvests take time. Each one you accept moves the day forward, whether you finish it in time or run out of time.";
+    return "Accepted harvests take time. Each accepted offer moves the day forward, whether the apples are picked in time or the clock runs out.";
+}
+
+// 0 when rejection is free (false, 0, or anything that is not a positive number).
+function rejectionCostAmount() {
+    const cost = StimulusSettings.cost_of_rejection;
+    if (cost === false || cost == null || cost === "") return 0;
+    const amount = Number(cost);
+    if (!isFinite(amount) || amount <= 0) return 0;
+    return amount;
 }
 
 function rejectCostSentence() {
-    const cost = StimulusSettings.rejectCost;
+    const cost = rejectionCostAmount();
+    if (!cost) return "";
     const word = cost === 1 ? "point" : "points";
     return "Rejecting an offer costs " + cost + " " + word + ".";
 }
 
 function offerBubbleText(partnerName, trial) {
+    if (isSupportCondition(trial.socialCondition)) {
+        const high = trial.socialCondition === "support_high";
+        return {
+            intro: "This is a helping offer. You lower the branch, and " + partnerName + " picks the apples.",
+            reward: "This medal is the reward if you lower the branch in time. Those points are added to your total.",
+            apples: high
+                ? "The apples are up high. " + partnerName + " will climb up and pick them after you lower the branch."
+                : "The apples are low on the tree. " + partnerName + " will pick them after you lower the branch.",
+            partner: "You take the ladder on the right. " + partnerName + " takes the ladder on the left and picks the apples.",
+            reject: rejectionCostCaption()
+        };
+    }
     const upper = trial.socialCondition === "cooperation-required";
     const helping = trial.socialCondition !== "alone";
     return {
@@ -180,42 +262,93 @@ function offerBubbleText(partnerName, trial) {
         partner: helping
             ? partnerName + " will take part in this harvest."
             : "A strong wind is blowing, so " + partnerName + " can't help you. You have to wait a short while for the wind to die down.",
-        reject: rejectCostSentence() + " That cost is taken off your total."
+        reject: rejectionCostCaption()
     };
 }
 
-function practiceBubbleText(partnerName, trial) {
+function rejectionCostCaption() {
+    const cost = rejectCostSentence();
+    return cost ? cost + " That cost is taken off your total." : "";
+}
+
+function practiceBubbleText(trial) {
+    if (trial && isSupportCondition(trial.socialCondition)) {
+        return {
+            time: "Let's practice helping. This circle shows the time you have to lower the branch. Once the branch is down, the computer picks the apples and you earn the reward, even if that takes a little longer.",
+            reward: "This medal is the reward for lowering the branch in time. Those points are added to your total.",
+            total: "This is the total points you have earned during the experiment.",
+            partner: "You are helping the computer. You take the ladder on the right and lower the branch. The computer takes the ladder on the left and picks the apples.",
+            ladder: "Walk to the ladder on the right with A and D, then hold space to drag it to the tree. You climb it automatically.",
+            branch: "Click the highlighted branch.",
+            pull: "Hold S to lower the branch. Let go to pause. It locks when it is all the way down.",
+            apples: "",
+            difference: trial.socialCondition === "support_low"
+                ? "This time the apples are low on the tree. You still lower the branch, and the computer picks them."
+                : "This time the apples are up high. You lower the branch, and the computer picks them."
+        };
+    }
     return {
         time: "Let's practice. This circle shows the time you have left. If it runs out before you finish, you do not earn the reward.",
         reward: "This medal is the reward for picking all the apples in time. Those points are added to your total.",
         total: "This is the total points you have earned during the experiment.",
-        partner: "This is " + partnerName + ". These apples are up high, so you need " + partnerName + " to pull a branch down before you can reach them.",
+        partner: "This is the computer. A strong wind is blowing, so the computer can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.",
         ladder: "First, walk to your ladder with A and D, then hold space to drag it over to the tree.",
         apples: "Then click each apple to pick it.",
-        difference: practiceDifferenceText(partnerName, trial)
+        difference: practiceDifferenceText(trial)
     };
 }
 
-function practiceDifferenceText(partnerName, trial) {
+function practiceDifferenceText(trial) {
     const condition = trial && trial.socialCondition;
+    if (condition === "cooperation-required") {
+        return "This time the apples are up high. The computer will pull a branch down so you can reach them.";
+    }
     if (condition === "cooperation-optional") {
-        return "This time the apples are in the middle of the tree. You can reach them by climbing the ladder. " + partnerName + " will still take part in this harvest.";
+        return "This time the apples are in the middle of the tree. You can reach them by climbing the ladder. The computer will still take part in this harvest.";
     }
     if (condition === "alone") {
-        return "This time a strong wind is blowing, so " + partnerName + " can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.";
+        return "This time a strong wind is blowing, so the computer can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.";
     }
     return "";
 }
 
-// One copy of the day's offer set, before it is shuffled. Each condition gets
-// the same reward profile, so the set size is the profile length times three.
+function isSupportCondition(name) {
+    const condition = StimulusSettings.conditions[name];
+    return !!(condition && condition.role === "support");
+}
+
+function blockSocialConditions(block) {
+    if (block && Array.isArray(block.socialConditions) && block.socialConditions.length) {
+        return block.socialConditions;
+    }
+    return Object.keys(StimulusSettings.conditions).filter((name) => !isSupportCondition(name));
+}
+
+function isSupportBlock(block) {
+    if (block && block.blockType === "support") return true;
+    if (block && block.blockType === "picker") return false;
+    const names = blockSocialConditions(block);
+    return names.length > 0 && names.every((name) => isSupportCondition(name));
+}
+
+function partnerAcceptsOffer(trial) {
+    const cutoff = Number(StimulusSettings.supportPartnerAcceptAtOrAbove);
+    if (!isFinite(cutoff)) return true;
+    return !!(trial && trial.rewardAmount >= cutoff);
+}
+
+// One copy of the day's offer set, before it is shuffled. Each condition on that
+// day gets the same reward profile.
 function buildDayTrialSet(block, dayNumber) {
     const dayLabel = dayNumber ? "Day " + dayNumber : "A day";
     const levels = StimulusSettings.rewardLevels;
     const counts = block && block.rewardCounts;
     if (!counts) throw new Error(dayLabel + " is missing reward counts.");
-    const conditions = Object.keys(StimulusSettings.conditions);
+    const conditions = blockSocialConditions(block);
     if (!conditions.length) throw new Error("No social conditions are defined.");
+    conditions.forEach((name) => {
+        if (!StimulusSettings.conditions[name]) throw new Error(dayLabel + " uses an unknown condition: " + name);
+    });
 
     const profile = [];
     Object.keys(counts).forEach((name) => {
