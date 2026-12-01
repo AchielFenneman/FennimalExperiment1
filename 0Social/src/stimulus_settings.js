@@ -87,8 +87,9 @@ const StimulusSettings = {
     // Hidden helping-day offers. The partner accepts when the reward is at least this.
     // 4 and 6 are rejected. 8, 10, and 15 are accepted.
     supportPartnerAcceptAtOrAbove: 8,
-    // Points for a completed helping trial. The offer magnitude still decides
-    // whether the partner accepts, and it is not what the participant earns.
+    // Fixed points on every accepted helping trial, including wind and a harvest
+    // that runs out of time. The offer magnitude still decides whether the partner
+    // accepts, and it is not what the participant earns.
     helperReward: 5,
 
     // Stand-in shown on the partner screen for pilots. Swap in a live id later.
@@ -177,7 +178,7 @@ function generalInstructionParagraphs() {
     const pointWord = fixed === 1 ? "point" : "points";
     return [
         "This is a harvest task, and your goal is to harvest apples together with a partner. During a day you receive offers to pick different trees. Each offer has a reward, which is what the picker earns for that harvest. There is a limited time to pick the apples, and the picker earns the reward only when all of them are picked before the time runs out.",
-        "The two of you take different roles. The picker decides which offers to accept, climbs a ladder, and picks the apples. The helper does not choose the trees. When the apples are high up, the helper holds the branch down, and earns a fixed " + fixed + " " + pointWord + " once that branch is lowered, even if the apples are not picked in time. At the end of the experiment, your bonus is " + bonusRateText() + ".",
+        "The two of you take different roles. The picker decides which offers to accept, climbs a ladder, and picks the apples. The helper does not choose the trees, and holds the branch down when the apples are high up. The helper earns a fixed " + fixed + " " + pointWord + " for each harvest. At the end of the experiment, your bonus is " + bonusRateText() + ".",
         "You will practice both roles with a computer first, and the points from that practice are added to your total. Afterwards you are matched with a partner for three harvesting days. At the start of each day, one of you is selected to be the picker and the other the helper."
     ];
 }
@@ -197,17 +198,18 @@ function helperPracticeParagraphs() {
     const fixed = StimulusSettings.helperReward;
     const pointWord = fixed === 1 ? "point" : "points";
     return [
-        "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. When the apples are high up, you hold the branch down so the picker can reach them, and you earn a fixed " + fixed + " " + pointWord + " once that branch is lowered, even if the apples are not picked in time."
+        "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. When the apples are high up, you hold the branch down so the picker can reach them. You earn a fixed " + fixed + " " + pointWord + " for each harvest, including when the wind is too strong to use a ladder."
     ];
 }
 
-function blockRolePaySentence(helping) {
+function blockRolePaySentence(helping, partnerName) {
+    const fixed = StimulusSettings.helperReward;
+    const pointWord = fixed === 1 ? "point" : "points";
+    const partner = partnerName || "Your partner";
     if (helping) {
-        const fixed = StimulusSettings.helperReward;
-        const pointWord = fixed === 1 ? "point" : "points";
-        return "You earn a fixed " + fixed + " " + pointWord + " for each harvest. Once the branch is lowered, those points are yours even if the apples are not picked in time.";
+        return "You earn a fixed " + fixed + " " + pointWord + " for helping on each harvest. " + partner + " earns points based on the offers they accept.";
     }
-    return "Your reward for each harvest is the amount on the offer, if the apples are picked in time.";
+    return "You earn points based on the offered amounts, when the apples are picked in time. " + partner + " earns a fixed " + fixed + " " + pointWord + " for helping.";
 }
 
 function overviewPartnerLegendText(helping) {
@@ -267,7 +269,7 @@ function offerBubbleText(partnerName, trial) {
         const high = trial.socialCondition === "support_high";
         return {
             intro: "This is a helping offer. You lower the branch, and " + partnerName + " picks the apples.",
-            reward: "This medal is the reward if you lower the branch in time. Those points are added to your total.",
+            reward: "This medal is the reward for this harvest. Those points are added to your total.",
             apples: high
                 ? "The apples are up high. " + partnerName + " will climb up and pick them after you lower the branch."
                 : "The apples are low on the tree. " + partnerName + " will pick them after you lower the branch.",
@@ -298,13 +300,13 @@ function rejectionCostCaption() {
 function practiceBubbleText(trial) {
     if (trial && isStandTrial(trial.socialCondition)) {
         return {
-            difference: "There is too much wind to use a ladder. You do not have to do anything this trial. The computer moves the ladder into place, and picks the apples after the wind dies down."
+            difference: "There is too much wind to use a ladder. You do not have to do anything this trial. You earn the fixed points for this harvest. The computer moves the ladder into place, and picks the apples after the wind dies down."
         };
     }
     if (trial && isSupportCondition(trial.socialCondition)) {
         return {
-            time: "Let's practice helping. This circle shows the time you have to lower the branch. Once the branch is down, the computer picks the apples and you earn the reward, even if that takes a little longer.",
-            reward: "This medal is the reward for lowering the branch in time. Those points are added to your total.",
+            time: "Let's practice helping. This circle shows the time you have to lower the branch. Once the branch is down, the computer picks the apples.",
+            reward: "This medal is the reward for this harvest. Those points are added to your total.",
             total: "This is the total points you have earned during the experiment.",
             partner: "You are helping the computer. You take the ladder on the right and lower the branch. The computer takes the ladder on the left and picks the apples.",
             ladder: "Walk to the ladder on the right with A and D, then hold space to drag it to the tree. You climb it automatically.",
@@ -360,10 +362,16 @@ function isStandTrial(name) {
     return !!(condition && condition.stand);
 }
 
+function earnsFixedHelperReward(trial) {
+    if (!trial) return false;
+    const name = trial.socialCondition;
+    return isSupportCondition(name) || isStandTrial(name);
+}
+
 // Helping trials, including a stand-still wind trial, pay a fixed amount.
 // Picker trials pay the offered magnitude.
 function payoutAmount(trial) {
-    if (trial && (isSupportCondition(trial.socialCondition) || isStandTrial(trial.socialCondition))) {
+    if (earnsFixedHelperReward(trial)) {
         const amount = Number(StimulusSettings.helperReward);
         if (isFinite(amount)) return amount;
     }

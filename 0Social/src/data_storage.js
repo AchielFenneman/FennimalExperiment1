@@ -207,7 +207,8 @@ class DataController {
         const accepted = entry.accepted === true;
         const cost = entry.decidedBy === "partner" ? 0 : rejectionCostAmount();
         const payout = entry.payoutAmount != null ? entry.payoutAmount : entry.rewardAmount;
-        const pointsAwarded = entry.completedInTime
+        const helperFee = accepted && earnsFixedHelperReward(entry);
+        const pointsAwarded = helperFee || entry.completedInTime
             ? payout
             : (accepted || !cost ? 0 : -cost);
         this.trials.push({

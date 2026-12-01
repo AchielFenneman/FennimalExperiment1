@@ -473,7 +473,8 @@ class ExperimentController {
     }
 
     refreshScore(flash, shownPoints) {
-        if (!this.scoreEnabled) {
+        const practiceReveal = !this.scoreEnabled && flash === "gain";
+        if (!this.scoreEnabled && !practiceReveal) {
             this.hideScore();
             return;
         }
@@ -484,6 +485,26 @@ class ExperimentController {
         if (flash === "fail") this.scoreNode.classList.add("score-fail");
         if (flash === "loss") this.scoreNode.classList.add("score-loss");
         this.svg.appendChild(this.scoreNode);
+    }
+
+    // Practice keeps the total hidden until a harvest pays, then lets it fade as the next trial opens.
+    fadeOutPracticeScore() {
+        const node = this.scoreNode;
+        if (!node || this.scoreEnabled) return Promise.resolve();
+        this.scoreNode = null;
+        node.classList.remove("score-gain", "score-fail", "score-loss");
+        node.classList.add("score-fade");
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = () => {
+                if (settled) return;
+                settled = true;
+                node.remove();
+                resolve();
+            };
+            node.addEventListener("animationend", finish);
+            setTimeout(finish, 650);
+        });
     }
 
     hideScore() {
@@ -584,7 +605,6 @@ class ExperimentController {
     async showHelperPracticeIntro() {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         this.clearStage();
-        this.hideScore();
         const width = GenParam.screen.width;
         const board = el("g", { id: "instructions" });
         this.stage.appendChild(board);
@@ -639,7 +659,22 @@ class ExperimentController {
         this.stage.appendChild(frame);
         const textH = Math.max(48, line.scrollHeight);
         frame.setAttribute("height", String(textH));
-        this.stage.appendChild(centerText(blockRolePaySentence(helping), width / 2, 145 + textH + 46, 30));
+        const payWidth = 1500;
+        const payFrame = el("foreignObject", {
+            x: (width - payWidth) / 2,
+            y: 145 + textH + 18,
+            width: payWidth,
+            height: 120,
+            class: "role-line-frame"
+        });
+        const payLine = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+        payLine.className = "role-line";
+        payLine.style.fontSize = "30px";
+        payLine.style.textAlign = "center";
+        payLine.textContent = blockRolePaySentence(helping, this.cast.partner.name);
+        payFrame.appendChild(payLine);
+        this.stage.appendChild(payFrame);
+        payFrame.setAttribute("height", String(Math.max(40, payLine.scrollHeight)));
 
         const people = [
             {
@@ -759,7 +794,8 @@ class ExperimentController {
     // Hourglass, then a check, then the partner's portrait.
     async showPartnerMatch() {
         this.clearStage();
-        this.refreshScore();
+        if (this.scoreNode && !this.scoreEnabled) this.fadeOutPracticeScore();
+        else this.refreshScore();
         const cx = GenParam.screen.width / 2;
         const cy = GenParam.screen.height / 2 + 10;
         this.stage.appendChild(centerText("Waiting to match to a partner", cx, cy - 210, 48));
@@ -1287,7 +1323,8 @@ class ExperimentController {
         meta = meta || {};
         return new Promise((resolve) => {
             this.clearStage();
-            this.refreshScore();
+            if (trial.practice) this.fadeOutPracticeScore();
+            else this.refreshScore();
             const partner = trial.practice ? this.computerPartner() : this.cast.partner;
             const trialController = new TrialController({
                 stage: this.stage,
@@ -1315,6 +1352,7 @@ class ExperimentController {
                         trialIndex: meta.trialIndex == null ? null : meta.trialIndex,
                         decidedBy: meta.decidedBy || null
                     });
+                    if (trial.practice) return;
                     if (this.dataController.totalPoints > before) this.refreshScore(null, before);
                     else if (result.rewardObtained !== true) this.refreshScore("fail");
                     else this.refreshScore();

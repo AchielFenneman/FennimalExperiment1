@@ -84,6 +84,7 @@ class TrialController {
 
         this.support = isSupportCondition(trial.socialCondition);
         this.stand = isStandTrial(trial.socialCondition);
+        this.helperPay = earnsFixedHelperReward(trial);
         this.windy = isWindyCondition(trial.socialCondition);
         this.efficient = !!trial.practice;
         this.practiceOvertime = false;
@@ -201,6 +202,7 @@ class TrialController {
         this.player.setFeet(this.playerStart.x, this.playerStart.y);
         this.partner.setFeet(this.partnerStart.x, this.partnerStart.y);
         if (this.support) this.arrangeSupportRoles();
+        if (this.stand) this.player.setPose("back");
         if (this.trial.socialCondition !== "alone" && !this.stand) this.buildVine();
         if (this.frame) this.scene.appendChild(this.frame);
 
@@ -302,7 +304,14 @@ class TrialController {
         const by = box.y + box.height / 2;
         this.medalInner.setAttribute("transform", "translate(" + (-bx * scale) + " " + (-by * scale) + ") scale(" + scale + ")");
         const cornerInset = this.cornerX - this.pictureX;
-        this.placeMedal(this.pictureX + this.pictureW - cornerInset, this.cornerY);
+        this.medalSpin.style.pointerEvents = "none";
+        if (this.helperPay) {
+            this.placeMedal(GenParam.screen.width / 2, GenParam.screen.height / 2, 3);
+            this.medalSpin.style.opacity = "0";
+            this.medalSpin.style.visibility = "hidden";
+        } else {
+            this.placeMedal(this.pictureX + this.pictureW - cornerInset, this.cornerY);
+        }
     }
 
     placeMedal(x, y, scale) {
@@ -693,7 +702,9 @@ class TrialController {
             }
             await bubble.show({ target: this.clock, text: lines.time, preferredSide: "down" });
             if (!this.alive) return;
-            await bubble.show({ target: this.medalSpin, text: lines.reward, preferredSide: "down" });
+            if (!this.helperPay) {
+                await bubble.show({ target: this.medalSpin, text: lines.reward, preferredSide: "down" });
+            }
             if (!this.alive) return;
             const score = this.stage.ownerSVGElement.querySelector(".score-label");
             if (score) {
@@ -1659,8 +1670,8 @@ class TrialController {
             rewardObtained: inTime
         };
         this.onOutcome(result);
-        if (inTime) this.clock.remove();
-        const ending = inTime ? this.playReward() : this.playFail();
+        if (inTime || this.helperPay) this.clock.remove();
+        const ending = (inTime || this.helperPay) ? this.playReward() : this.playFail();
         ending.then(() => this.close(result));
     }
 
@@ -1677,6 +1688,11 @@ class TrialController {
             rewardObtained: false
         };
         this.onOutcome(result);
+        if (this.helperPay) {
+            this.clock.remove();
+            this.playReward().then(() => this.close(result));
+            return;
+        }
         this.playFail().then(() => this.close(result));
     }
 
@@ -1690,9 +1706,18 @@ class TrialController {
         await tween(fade, (t) => {
             this.mask.setAttribute("fill", lerpHex(GenParam.colors.mask, "#ffffff", t));
         }, () => this.alive);
-        await tween(GenParam.rewardMoveMs / 2, (t) => {
-            this.placeMedal(lerp(fromX, centerX, t), lerp(fromY, centerY, t), lerp(1, 3, t));
-        }, () => this.alive);
+        if (this.helperPay) {
+            this.medalSpin.style.visibility = "visible";
+            this.placeMedal(centerX, centerY, 3);
+            this.medalSpin.style.opacity = "0";
+            await tween(GenParam.rewardMoveMs / 2, (t) => {
+                this.medalSpin.style.opacity = String(t);
+            }, () => this.alive);
+        } else {
+            await tween(GenParam.rewardMoveMs / 2, (t) => {
+                this.placeMedal(lerp(fromX, centerX, t), lerp(fromY, centerY, t), lerp(1, 3, t));
+            }, () => this.alive);
+        }
         spawnSparkles(this.root, centerX, centerY);
         await tween(240, (t) => {
             const scale = 3 * (1 + 0.16 * Math.sin(t * Math.PI));
