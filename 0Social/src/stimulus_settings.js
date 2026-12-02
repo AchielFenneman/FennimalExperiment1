@@ -29,14 +29,15 @@ const StimulusSettings = {
     // available and is not scheduled.
     // A rejected offer spends a place in the set and does not fill the day. When the
     // set runs out first, it is shuffled again and presented from the start.
-    // Helping day: one of each magnitude for support_low and support_high (8 offers),
-    // plus windStandCount stand-still wind trials. dayLength is accepted harvests.
+    // Helping day: the apple height follows the picker days. Optional cooperation
+    // gives middle apples, required cooperation gives high apples, and both
+    // give a mix. windStandCount windy helper trials stand in for the alone trials.
+    // The day plays that whole set. dayLength is not used for this block.
     // Picker day: one of each magnitude for alone and cooperation-optional, so 8 offers.
     blocks: [
         {
             blockType: "support",
-            dayLength: 11,
-            socialConditions: ["support_low", "support_high"],
+            blockType: "support",
             rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 },
             windStandCount: 3
         },
@@ -63,11 +64,11 @@ const StimulusSettings = {
             },
             {
                 kind: "helper",
-                // Used when cooperation-required is scheduled. Otherwise the full guide
-                // shows the middle apples and the short guide is left out.
+                // Rebuilt from the picker schedule. Optional only: middle apples.
+                // Required only: high apples. Both: high apples, then middle apples.
+                // A wind trial is added when the picker days include an alone trial.
                 trials: [
-                    { socialCondition: "support_high", guide: "support" },
-                    { socialCondition: "support_low", guide: "brief" },
+                    { socialCondition: "support_middle", guide: "support" },
                     { socialCondition: "wind_stand", guide: "wind" }
                 ]
             }
@@ -111,12 +112,13 @@ const StimulusSettings = {
         alone: { apples: "middle_apple", swatch: "#e23b3b", wind: true },
         "cooperation-required": { apples: "upper_apple", swatch: "#2f6fed" },
         "cooperation-optional": { apples: "middle_apple", swatch: "#2f9e4f" },
-        // Helping trials. The player lowers the branch. The partner picks.
-        // support_middle is the practice full guide when cooperation-required is not scheduled.
+        // support_middle matches cooperation-optional. support_high matches
+        // cooperation-required, and the partner picks only after the branch is down.
+        // support_low stays available and is not scheduled by the helper day.
         support_low: { apples: "lower_apple", swatch: "#e07a2f", role: "support" },
         support_middle: { apples: "middle_apple", swatch: "#2a9d8f", role: "support" },
         support_high: { apples: "upper_apple", swatch: "#6b4fd8", role: "support" },
-        // Too windy to use a ladder. The player stays still. After the gust, the partner picks.
+        // Windy helper trial. The participant stays on the right. The partner climbs and picks.
         wind_stand: { apples: "middle_apple", swatch: "#7aa0b8", wind: true, stand: true }
     },
 
@@ -207,11 +209,11 @@ function pickerPracticeParagraphs() {
 function helperPracticeParagraphs() {
     const fixed = StimulusSettings.helperReward;
     const pointWord = fixed === 1 ? "point" : "points";
-    const reach = designIncludesCondition("cooperation-required")
-        ? "When the apples are high up, you hold the branch down so the picker can reach them."
-        : "You hold the branch down so the picker can reach the apples.";
+    const reach = cooperationSchedule().required
+        ? "You move the ladder on the right, climb it, and press S to lower the branch. Your partner climbs the ladder on the left and picks the apples. When the apples are up high, your partner picks them after the branch is down."
+        : "You move the ladder on the right, climb it, and press S to lower the branch. Your partner climbs the ladder on the left and picks the apples.";
     return [
-        "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. " + reach + " You earn a fixed " + fixed + " " + pointWord + " for each harvest, including when the wind is too strong to use a ladder."
+        "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. " + reach + " You earn a fixed " + fixed + " " + pointWord + " for each harvest. On a windy harvest, your partner climbs the ladder and picks the apples."
     ];
 }
 
@@ -225,9 +227,78 @@ function blockRolePaySentence(helping, partnerName) {
     return "You earn points based on the offered amounts, when the apples are picked in time. " + partner + " earns a fixed " + fixed + " " + pointWord + " for helping.";
 }
 
-function overviewPartnerLegendText(helping) {
-    if (helping) return "Partner takes part in this harvest.";
-    return "A strong wind is blowing. The picker waits and then picks. The helper stays still, and the partner picks once the wind has passed.";
+function overviewPartnerLegendText(partnerIcon) {
+    if (partnerIcon) return partnerIconText(null);
+    return windIconText(null);
+}
+
+// Partner-icon wording follows which cooperation trials this experiment schedules.
+function partnerIconText(name) {
+    const named = name || "your partner";
+    const leading = name ? name.charAt(0).toUpperCase() + name.slice(1) : "Your partner";
+    const possessive = name ? name + "'s" : "your partner's";
+    const schedule = cooperationSchedule();
+    if (schedule.required && schedule.optional) {
+        return leading + " will help by pulling down the branch. Some branches cannot be reached without " + possessive + " help.";
+    }
+    if (schedule.required) {
+        return "You can reach the apples only after " + named + " has lowered the branch.";
+    }
+    if (schedule.optional) {
+        return leading + " helps on this harvest, but you can pick the apples yourself as well.";
+    }
+    return leading + " will take part in this harvest.";
+}
+
+function windIconText(name) {
+    const helper = name || "your partner";
+    return "A strong wind is blowing, so " + helper + " can't help. You can still pick the apples yourself.";
+}
+
+function cooperationSchedule() {
+    const names = scheduledPickerConditions();
+    return {
+        required: names.indexOf("cooperation-required") !== -1,
+        optional: names.indexOf("cooperation-optional") !== -1
+    };
+}
+
+// Picker days and picker practice. Helper days are left out, because their
+// apple height is chosen from this list.
+function scheduledPickerConditions() {
+    const seen = [];
+    const add = (name) => {
+        if (!name || seen.indexOf(name) !== -1) return;
+        if (isSupportCondition(name) || isStandTrial(name)) return;
+        seen.push(name);
+    };
+    (StimulusSettings.blocks || []).forEach((block) => {
+        if (!block || block.blockType === "support" || isSupportBlock(block)) return;
+        const listed = block.socialConditions;
+        if (listed && listed.length) {
+            listed.forEach(add);
+            return;
+        }
+        Object.keys(StimulusSettings.conditions).forEach((name) => {
+            const condition = conditionOf(name);
+            if (condition && !condition.role && !condition.stand) add(name);
+        });
+    });
+    const sections = (StimulusSettings.practiceBlock && StimulusSettings.practiceBlock.sections) || [];
+    sections.forEach((part) => {
+        if (!part || part.kind === "helper") return;
+        (part.trials || []).forEach((spec) => add(spec && spec.socialCondition));
+    });
+    return seen;
+}
+
+// Middle apples mirror cooperation-optional. High apples mirror cooperation-required.
+function helperSocialConditions() {
+    const schedule = cooperationSchedule();
+    const names = [];
+    if (schedule.optional) names.push("support_middle");
+    if (schedule.required) names.push("support_high");
+    return names;
 }
 
 function bonusRateText() {
@@ -249,12 +320,12 @@ function rewardLegendText(points) {
 
 function appleLegendText(row) {
     if (row === "upper") {
-        return "The apples are up high. A branch has to come down before they can be picked.";
+        return "The apples are up high. You can pick them only after the branch has been lowered.";
     }
     if (row === "lower") {
-        return "These apples are low on the tree. Your partner picks them after you lower the branch.";
+        return "These apples are low on the tree. Your partner climbs up and picks them.";
     }
-    return "These apples are in the middle of the tree, you can reach them by climbing on the ladder.";
+    return "These apples are in the middle of the tree. You can pick them once you have climbed the ladder.";
 }
 
 function dayClockBubbleText() {
@@ -279,13 +350,13 @@ function rejectCostSentence() {
 
 function offerBubbleText(partnerName, trial) {
     if (isSupportCondition(trial.socialCondition)) {
-        const high = trial.socialCondition === "support_high";
+        const high = conditionOf(trial.socialCondition).apples === "upper_apple";
         return {
             intro: "This is a helping offer. You lower the branch, and " + partnerName + " picks the apples.",
             reward: "This medal is the reward for this harvest. Those points are added to your total.",
             apples: high
-                ? "The apples are up high. " + partnerName + " will climb up and pick them after you lower the branch."
-                : "The apples are low on the tree. " + partnerName + " will pick them after you lower the branch.",
+                ? "The apples are up high. " + partnerName + " picks them after you lower the branch."
+                : "The apples are in the middle of the tree. " + partnerName + " climbs up and picks them.",
             partner: "You take the ladder on the right. " + partnerName + " takes the ladder on the left and picks the apples.",
             reject: rejectionCostCaption()
         };
@@ -296,11 +367,11 @@ function offerBubbleText(partnerName, trial) {
         intro: "This is the offer screen. Accept or reject.",
         reward: "This medal is the reward for finishing the harvest in time. Those points are added to your total.",
         apples: upper
-            ? "The apples are up high. " + partnerName + " will pull a branch down so you can reach them."
-            : "The apples are in the middle of the tree. You can reach them by climbing the ladder.",
+            ? "The apples are up high. You can climb the ladder right away, and pick them once " + partnerName + " has lowered the branch."
+            : "The apples are in the middle of the tree. You can pick them once you have climbed the ladder.",
         partner: helping
-            ? partnerName + " will take part in this harvest."
-            : "A strong wind is blowing, so " + partnerName + " can't help you. You have to wait a short while for the wind to die down.",
+            ? partnerIconText(partnerName)
+            : windIconText(partnerName),
         reject: rejectionCostCaption()
     };
 }
@@ -313,30 +384,30 @@ function rejectionCostCaption() {
 function practiceBubbleText(trial) {
     if (trial && isStandTrial(trial.socialCondition)) {
         return {
-            difference: "There is too much wind to use a ladder. You do not have to do anything this trial. You earn the fixed points for this harvest. The computer moves the ladder into place, and picks the apples after the wind dies down."
+            difference: "A strong wind is blowing. The computer climbs the ladder and picks the apples. You earn the fixed points for this harvest."
         };
     }
     if (trial && isSupportCondition(trial.socialCondition)) {
         return {
-            time: "Let's practice helping. This circle shows the time you have to lower the branch. Once the branch is down, the computer picks the apples.",
+            time: "Let's practice helping. This circle shows the time you have to lower the branch. Climb the ladder on the right, then press S.",
             reward: "This medal is the reward for this harvest. Those points are added to your total.",
             total: "This is the total points you have earned during the experiment.",
-            partner: "You are helping the computer. You take the ladder on the right and lower the branch. The computer takes the ladder on the left and picks the apples.",
-            ladder: "Walk to the ladder on the right with A and D, then hold space to drag it to the tree. You climb it automatically.",
-            branch: "Click the highlighted branch.",
+            partner: "You are helping the computer. You climb the ladder on the right and press S to lower the branch. The computer climbs the ladder on the left and picks the apples.",
+            ladder: "Walk to the ladder on the right with A and D, then hold space to drag it to the tree. You climb it automatically, and the rope attaches on its own.",
+            branch: "",
             pull: "Press S to lower the branch. It comes down on its own and locks at the bottom.",
             apples: "",
-            difference: trial.socialCondition === "support_low"
-                ? "This time the apples are low on the tree. You still lower the branch, and the computer picks them."
-                : "This time the apples are up high. You lower the branch, and the computer picks them."
+            difference: trial.socialCondition === "support_high"
+                ? "This time the apples are up high. You lower the branch, and the computer picks them after the branch is down."
+                : "This time the apples are in the middle of the tree. The computer can pick them before you finish lowering the branch."
         };
     }
     return {
         time: "Let's practice. This circle shows the time you have left. If it runs out before you finish, you do not earn the reward.",
         reward: "This medal is the reward for picking all the apples in time. Those points are added to your total.",
         total: "This is the total points you have earned during the experiment.",
-        partner: "This is the computer. A strong wind is blowing, so the computer can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.",
-        ladder: "First, walk to your ladder with A and D, then hold space to drag it over to the tree.",
+        partner: "This is the computer. A strong wind is blowing, so the computer can't help. You can still climb the ladder and pick the apples yourself.",
+        ladder: "First, walk to your ladder with A and D, then hold space to drag it over to the tree. You climb it automatically.",
         apples: "Then click each apple to pick it.",
         difference: practiceDifferenceText(trial)
     };
@@ -345,7 +416,7 @@ function practiceBubbleText(trial) {
 function practiceListsCondition(name) {
     const sections = (StimulusSettings.practiceBlock && StimulusSettings.practiceBlock.sections) || [];
     for (let s = 0; s < sections.length; s++) {
-        const trials = sections[s].trials || [];
+        const trials = practiceSectionTrials(sections[s]);
         for (let i = 0; i < trials.length; i++) {
             if (trials[i] && trials[i].socialCondition === name) return true;
         }
@@ -354,7 +425,6 @@ function practiceListsCondition(name) {
 }
 
 // True when a scheduled day or a practice trial uses this condition.
-// The helper list below is the version used when cooperation-required is included.
 function designIncludesCondition(name) {
     const blocks = StimulusSettings.blocks || [];
     for (let i = 0; i < blocks.length; i++) {
@@ -363,36 +433,35 @@ function designIncludesCondition(name) {
     return practiceListsCondition(name);
 }
 
-// Without cooperation-required, the helper full guide shows the middle apples
-// and the short low-apple trial is left out. With it, the stored list is used.
+// Helper practice follows the picker cooperation types, plus a wind trial when
+// the picker role includes an alone trial.
 function practiceSectionTrials(part) {
     const trials = (part && part.trials) || [];
-    if (!part || part.kind !== "helper" || designIncludesCondition("cooperation-required")) return trials;
+    if (!part || part.kind !== "helper") return trials;
+    const schedule = cooperationSchedule();
     const kept = [];
-    trials.forEach((spec) => {
-        if (!spec || spec.guide === "brief") return;
-        if (spec.guide === "support") {
-            kept.push({ socialCondition: "support_middle", guide: "support" });
-            return;
-        }
-        kept.push(spec);
-    });
+    if (schedule.required) {
+        kept.push({ socialCondition: "support_high", guide: "support" });
+    }
+    if (schedule.optional) {
+        kept.push({ socialCondition: "support_middle", guide: schedule.required ? "brief" : "support" });
+    }
+    if (scheduledPickerConditions().indexOf("alone") !== -1) {
+        kept.push({ socialCondition: "wind_stand", guide: "wind" });
+    }
     return kept;
 }
 
 function practiceDifferenceText(trial) {
     const condition = trial && trial.socialCondition;
     if (condition === "cooperation-required") {
-        return "This time the apples are up high. The computer will pull a branch down so you can reach them.";
+        return "This time the apples are up high. You climb the ladder right away. You can pick them only after the computer has lowered the branch.";
     }
     if (condition === "cooperation-optional") {
-        if (practiceListsCondition("cooperation-required")) {
-            return "This time the apples are in the middle of the tree. You can reach them by climbing the ladder. The computer will still take part in this harvest.";
-        }
-        return "This time there is no strong wind. The apples are in the middle of the tree, and you can reach them by climbing the ladder. The computer will take part in this harvest.";
+        return "This time the apples are in the middle of the tree. The computer helps by pulling a branch down, but you can pick the apples yourself once you have climbed the ladder.";
     }
     if (condition === "alone") {
-        return "This time a strong wind is blowing, so the computer can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.";
+        return "This time a strong wind is blowing, so the computer can't help. You can still climb the ladder and pick the apples yourself.";
     }
     return "";
 }
@@ -449,6 +518,7 @@ function pickerLegendAppleRows() {
 }
 
 function blockSocialConditions(block) {
+    if (block && block.blockType === "support") return helperSocialConditions();
     if (block && Array.isArray(block.socialConditions) && block.socialConditions.length) {
         return block.socialConditions;
     }

@@ -2,10 +2,19 @@
 // Session records are written by DataController in data_storage.js.
 // SKIP_TO=questions opens the final questionnaire without the harvests.
 // SKIP_TO=block2 opens day 2 and continues from there. block1 and block3 work the same way.
+// SKIP_TO=align opens one partner-help trial. The clock does not end it.
 
 function skipToQuestions() {
     try {
         return new URL(window.location.href).searchParams.get("SKIP_TO") === "questions";
+    } catch (error) {
+        return false;
+    }
+}
+
+function skipToAlignTrial() {
+    try {
+        return new URL(window.location.href).searchParams.get("SKIP_TO") === "align";
     } catch (error) {
         return false;
     }
@@ -430,6 +439,12 @@ class ExperimentController {
             await this.dataController.ensureTrialOrder();
             this.prepareOfferQueues();
             await this.loadAssets();
+            if (skipToAlignTrial()) {
+                this.prepareBlockSkipCast();
+                this.scoreEnabled = true;
+                await this.runAlignTrial();
+                return;
+            }
             if (this.dataController.hasRestoredCast()) {
                 this.dataController.applyCast(this.cast);
             }
@@ -505,6 +520,33 @@ class ExperimentController {
         }
     }
 
+    // Partner pulls the branch down. The clock stays open. The apple row is random unless
+    // ALIGN_APPLES is low, middle, or high. Open with ?SKIP_TO=align, or call experiment.runAlignTrial().
+    async runAlignTrial() {
+        if (!this.trialDoc || !this.icons) await this.loadAssets();
+        this.prepareBlockSkipCast();
+        this.scoreEnabled = true;
+        this.refreshScore();
+        const rows = [
+            { apples: "lower_apple", label: "Low apples" },
+            { apples: "middle_apple", label: "Middle apples" },
+            { apples: "upper_apple", label: "High apples" }
+        ];
+        let row = rows[Math.floor(Math.random() * rows.length)];
+        try {
+            const asked = (new URL(window.location.href).searchParams.get("ALIGN_APPLES") || "").toLowerCase();
+            const found = rows.filter((item) => item.apples.indexOf(asked) === 0 || item.label.toLowerCase().indexOf(asked) === 0)[0];
+            if (asked && found) row = found;
+        } catch (error) {}
+        await this.runTrial({
+            socialCondition: "cooperation-required",
+            rewardAmount: StimulusSettings.rewardLevels.high,
+            alignTest: true,
+            alignApples: row.apples,
+            alignAppleLabel: row.label
+        }, { skipRecord: true });
+    }
+
     // A testing shortcut. The questionnaire uses the saved partner when there is one.
     prepareSkipCast() {
         if (this.dataController.hasRestoredCast()) {
@@ -517,7 +559,7 @@ class ExperimentController {
     }
 
     async loadAssets() {
-        this.trialDoc = await loadSvgDocument("SVG/Trial_SVG.svg?v=flow7");
+        this.trialDoc = await loadSvgDocument("SVG/Trial_SVG.svg?v=flow8");
         this.playerDoc = await loadSvgDocument("SVG/Player.svg");
         const defs = this.trialDoc.querySelector("defs");
         if (defs) this.svg.insertBefore(document.importNode(defs, true), this.svg.firstChild);
@@ -1035,12 +1077,16 @@ class ExperimentController {
     async runBlock(blockIndex) {
         const block = StimulusSettings.blocks[blockIndex];
         if (!block) throw new Error("Missing settings for day " + (blockIndex + 1));
-        const dayLength = block.dayLength;
+        const supportBlock = isSupportBlock(block);
+        // The helping day plays every generated offer: one reward profile for each
+        // scheduled apple height, plus the windy helper trials.
+        const dayLength = supportBlock
+            ? buildDayTrialSet(block, blockIndex + 1).length
+            : block.dayLength;
         if (!(dayLength > 0)) throw new Error("Day length must be at least 1.");
         let completed = 0;
         let advance = false;
         let offerIndex = 0;
-        const supportBlock = isSupportBlock(block);
         while (completed < dayLength) {
             await this.showDayInterval(completed, dayLength, true, advance);
             advance = false;
@@ -1336,16 +1382,16 @@ class ExperimentController {
         if (targets.apples) steps.push({
             target: targets.apples,
             text: upper
-                ? "These apples are up high. The helper holds the branch down so the picker can reach them."
-                : "These apples are in the middle of the tree. You can reach them by climbing the ladder.",
+                ? "These apples are up high. You can climb the ladder right away, and pick them only after the branch has been lowered."
+                : "These apples are in the middle of the tree. You can pick them once you have climbed the ladder.",
             preferredSide: "up"
         });
         steps.push(
             {
                 target: targets.company,
                 text: windy
-                    ? "This is a windy harvest. A strong wind is blowing, so the computer can't help you."
-                    : "This is the computer, standing in for a partner. On this offer, the computer will help.",
+                    ? "This is a windy harvest. " + windIconText("the computer")
+                    : "This is the computer, standing in for a partner. " + partnerIconText("the computer"),
                 preferredSide: "up"
             },
             { target: targets.reject, text: "If you do not like this offer, you can choose to reject it. You will then receive a new offer after a brief wait.", preferredSide: "up" }
@@ -1360,8 +1406,8 @@ class ExperimentController {
         await bubble.show({
             target: targets.company,
             text: windy
-                ? "This is a windy harvest. A strong wind is blowing, so the computer can't help you."
-                : "This time the computer takes part in the harvest.",
+                ? windIconText("the computer")
+                : partnerIconText("the computer"),
             preferredSide: "up"
         });
     }
@@ -1481,6 +1527,7 @@ class ExperimentController {
                 playerName: this.cast.player.name,
                 onRewardLanded: () => this.refreshScore("gain"),
                 onOutcome: (result) => {
+                    if (meta.skipRecord) return;
                     const before = this.dataController.totalPoints;
                     this.dataController.recordTrial({
                         rewardAmount: trial.rewardAmount,

@@ -27,23 +27,43 @@ const GenParam = {
     appleFadeMs: 500,
     ladderSnapPauseMs: 500,
     // The partner's walk, ladder, climb, and branch pull are paced to finish in this time.
-    // A longer value slows those movements. The wind on an alone trial lasts the same time.
-    partnerSequenceMs: 6000,
+    // A longer value slows those movements. The partner already starts beside the right-hand ladder.
+    partnerSequenceMs: 3400,
+    // Gusts on a windy trial. Separate from the helping pace above.
+    windDurationMs: 6000,
     partnerBeatMs: 200,
-    // Windy helper trial: after the gust, the partner waits this long at the ladder before climbing.
-    standPickBeatMs: 500,
+    // Gusts and leaves stay in the upper crown. shakeScale is how much of the
+    // original tree and branch sway remains. The scene is about 286 units tall.
+    wind: {
+        gustTop: 4,
+        gustSpacing: 11,
+        leafY: [0, 96],
+        shakeScale: 1 / 3
+    },
     partnerDescentMs: 1000,
     vinePullMs: 750,
-    branchRotationDeg: 45,
-    // Picture units. Cooperation-required only: nudge the branch toward the player.
-    branchShiftX: -40,
-    branchShiftY: 30,
+    // How far the branch swings down, by the trial's apple height.
+    // Low apples are not on the moving branch; 35 is a placeholder.
+    branchRotationDeg: {
+        lower_apple: 35,
+        middle_apple: 35,
+        upper_apple: 50
+    },
     vineSagTaut: 0,
     vineSagHold: 20,
     vineAppearMs: 180,
     vinePullBeatMs: 400,
-    partnerClimbMs: 620,
+    partnerClimbMs: 500,
+    // Helper trials. The partner pauses before climbing, then again before each apple.
+    // The apple pauses are longer so the participant has time to lower the branch.
+    supportStepBeatMs: [200, 500],
+    supportPickBeatMs: [500, 900],
+    // Below 1 slows the helper partner's walk, ladder drag, and climb.
+    helperPartnerSpeedScale: 0.75,
     climbDurationMs: 900,
+    // The participant's climb and descent on a helper trial. Faster than the picker climb.
+    helperClimbMs: 550,
+    helperDescentMs: 600,
     // Screen pixels per second. The player uses this same speed as the partner.
     walkSpeedPxPerSec: 540,
     // Matching beat before the partner is shown. The hourglass is replaced by a check, then the screen holds.
@@ -70,7 +90,6 @@ const GenParam = {
     },
     snapDistancePx: 100,
     grabDistancePx: 100,
-    partnerStartOffsetPx: 170,
     wanderRadiusPx: 60,
     wanderPauseMs: [1500, 3000],
     wanderChance: 0.3,
@@ -94,6 +113,8 @@ const GenParam = {
     colors: {
         button: "#f4d36a",
         buttonStroke: "#b8860b",
+        // Trial apples keep the SVG red, or this gold, chosen per apple.
+        appleGold: "#e2b100",
         ink: "#1c1c1c",
         ladderGlow: "#ffd25a",
         mask: "#000000",
