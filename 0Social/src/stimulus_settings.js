@@ -6,7 +6,7 @@ const StimulusSettings = {
     experimentCode: "social_dm",
     // Harvest clock, counted from when the trial opens. The partner's opening
     // sequence is separate and does not change with this.
-    trialTimeoutMs: 9500,
+    trialTimeoutMs: 10000,
     // Waiting screen before an offer is presented.
     daySearchText: "Searching for trees with ripe apples",
 
@@ -14,22 +14,24 @@ const StimulusSettings = {
     rewardLevels: {
         lowest: 4,
         low: 6,
-        medium: 8,
+        medium: 7,
         high: 10
     },
 
     // One entry per day. The first day is helping: the partner accepts or rejects,
-    // and the offer details stay hidden. The next two days are harvest days, where
+    // and the offer details stay hidden. The later days are picker days, where
     // the participant sees the offer and decides. Practice is separate and is not a day.
     // dayLength is how many accepted trials fill the sun's path.
     // rewardCounts is how often each reward appears for every social condition on that day.
-    // A day with socialConditions uses that list. A harvest day uses alone,
-    // cooperation-required, and cooperation-optional.
+    // A day with socialConditions uses that list. A picker day that leaves the list
+    // off uses every condition without a helper role, including cooperation-required.
+    // This pilot names alone and cooperation-optional, so cooperation-required stays
+    // available and is not scheduled.
     // A rejected offer spends a place in the set and does not fill the day. When the
     // set runs out first, it is shuffled again and presented from the start.
     // Helping day: one of each magnitude for support_low and support_high (8 offers),
     // plus windStandCount stand-still wind trials. dayLength is accepted harvests.
-    // Harvest day: one of each magnitude for each of the three conditions, so 12 offers.
+    // Picker day: one of each magnitude for alone and cooperation-optional, so 8 offers.
     blocks: [
         {
             blockType: "support",
@@ -38,27 +40,31 @@ const StimulusSettings = {
             rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 },
             windStandCount: 3
         },
-        { blockType: "picker", dayLength: 12, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
-        { blockType: "picker", dayLength: 12, rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } }
+        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
+        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
+        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } }
     ],
 
     // Practice with the COMPUTER stand-in, before the days. A success adds its reward.
-    // Picker practice comes first, with the offer walkthrough, then helper practice.
-    // The first picker trial keeps every instruction box. The first helping trial teaches the branch.
+    // Picker practice comes first. Each picker trial starts with an offer for that same
+    // trial, then helper practice. The first picker trial keeps every instruction box.
+    // The first helping trial teaches the branch.
     practiceBlock: {
         enabled: true,
         rewardAmount: 10,
         sections: [
             {
                 kind: "picker",
+                // cooperation-required can be added back here for a later pilot.
                 trials: [
                     { socialCondition: "alone", guide: "full" },
-                    { socialCondition: "cooperation-required", guide: "brief" },
                     { socialCondition: "cooperation-optional", guide: "brief" }
                 ]
             },
             {
                 kind: "helper",
+                // Used when cooperation-required is scheduled. Otherwise the full guide
+                // shows the middle apples and the short guide is left out.
                 trials: [
                     { socialCondition: "support_high", guide: "support" },
                     { socialCondition: "support_low", guide: "brief" },
@@ -84,8 +90,8 @@ const StimulusSettings = {
     },
 
     // Hidden helping-day offers. The partner accepts when the reward is at least this.
-    // 4 and 6 are rejected. 8 and 10 are accepted.
-    supportPartnerAcceptAtOrAbove: 8,
+    // 4 and 6 are rejected. 7 and 10 are accepted.
+    supportPartnerAcceptAtOrAbove: 7,
     // Fixed points on every accepted helping trial, including wind and a harvest
     // that runs out of time. The offer magnitude still decides whether the partner
     // accepts, and it is not what the participant earns.
@@ -106,7 +112,9 @@ const StimulusSettings = {
         "cooperation-required": { apples: "upper_apple", swatch: "#2f6fed" },
         "cooperation-optional": { apples: "middle_apple", swatch: "#2f9e4f" },
         // Helping trials. The player lowers the branch. The partner picks.
+        // support_middle is the practice full guide when cooperation-required is not scheduled.
         support_low: { apples: "lower_apple", swatch: "#e07a2f", role: "support" },
+        support_middle: { apples: "middle_apple", swatch: "#2a9d8f", role: "support" },
         support_high: { apples: "upper_apple", swatch: "#6b4fd8", role: "support" },
         // Too windy to use a ladder. The player stays still. After the gust, the partner picks.
         wind_stand: { apples: "middle_apple", swatch: "#7aa0b8", wind: true, stand: true }
@@ -175,10 +183,13 @@ function trialLimitText() {
 function generalInstructionParagraphs() {
     const fixed = StimulusSettings.helperReward;
     const pointWord = fixed === 1 ? "point" : "points";
+    const dayCount = StimulusSettings.blocks.length;
+    const dayWords = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const dayPhrase = (dayWords[dayCount - 1] || String(dayCount)) + " harvesting " + (dayCount === 1 ? "day" : "days");
     return [
         "This is a harvest task, and your goal is to harvest apples together with a partner. During a day you receive offers to pick different trees. Each offer has a reward, which is what the picker earns for that harvest. There is a limited time to pick the apples, and the picker earns the reward only when all of them are picked before the time runs out.",
         "The two of you take different roles. The picker decides which offers to accept, climbs a ladder, and picks the apples. The helper does not choose the trees, and holds the branch down when the apples are high up. The helper earns a fixed " + fixed + " " + pointWord + " for each harvest. At the end of the experiment, your bonus is " + bonusRateText() + ".",
-        "You will practice both roles with a computer first, and the points from that practice are added to your total. Afterwards you are matched with a partner for three harvesting days. At the start of each day, one of you is selected to be the picker and the other the helper."
+        "You will practice both roles with a computer first, and the points from that practice are added to your total. Afterwards you are matched with a partner for " + dayPhrase + ". At the start of each day, one of you is selected to be the picker and the other the helper."
     ];
 }
 
@@ -196,8 +207,11 @@ function pickerPracticeParagraphs() {
 function helperPracticeParagraphs() {
     const fixed = StimulusSettings.helperReward;
     const pointWord = fixed === 1 ? "point" : "points";
+    const reach = designIncludesCondition("cooperation-required")
+        ? "When the apples are high up, you hold the branch down so the picker can reach them."
+        : "You hold the branch down so the picker can reach the apples.";
     return [
-        "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. When the apples are high up, you hold the branch down so the picker can reach them. You earn a fixed " + fixed + " " + pointWord + " for each harvest, including when the wind is too strong to use a ladder."
+        "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. " + reach + " You earn a fixed " + fixed + " " + pointWord + " for each harvest, including when the wind is too strong to use a ladder."
     ];
 }
 
@@ -328,13 +342,54 @@ function practiceBubbleText(trial) {
     };
 }
 
+function practiceListsCondition(name) {
+    const sections = (StimulusSettings.practiceBlock && StimulusSettings.practiceBlock.sections) || [];
+    for (let s = 0; s < sections.length; s++) {
+        const trials = sections[s].trials || [];
+        for (let i = 0; i < trials.length; i++) {
+            if (trials[i] && trials[i].socialCondition === name) return true;
+        }
+    }
+    return false;
+}
+
+// True when a scheduled day or a practice trial uses this condition.
+// The helper list below is the version used when cooperation-required is included.
+function designIncludesCondition(name) {
+    const blocks = StimulusSettings.blocks || [];
+    for (let i = 0; i < blocks.length; i++) {
+        if (blockSocialConditions(blocks[i]).indexOf(name) !== -1) return true;
+    }
+    return practiceListsCondition(name);
+}
+
+// Without cooperation-required, the helper full guide shows the middle apples
+// and the short low-apple trial is left out. With it, the stored list is used.
+function practiceSectionTrials(part) {
+    const trials = (part && part.trials) || [];
+    if (!part || part.kind !== "helper" || designIncludesCondition("cooperation-required")) return trials;
+    const kept = [];
+    trials.forEach((spec) => {
+        if (!spec || spec.guide === "brief") return;
+        if (spec.guide === "support") {
+            kept.push({ socialCondition: "support_middle", guide: "support" });
+            return;
+        }
+        kept.push(spec);
+    });
+    return kept;
+}
+
 function practiceDifferenceText(trial) {
     const condition = trial && trial.socialCondition;
     if (condition === "cooperation-required") {
         return "This time the apples are up high. The computer will pull a branch down so you can reach them.";
     }
     if (condition === "cooperation-optional") {
-        return "This time the apples are in the middle of the tree. You can reach them by climbing the ladder. The computer will still take part in this harvest.";
+        if (practiceListsCondition("cooperation-required")) {
+            return "This time the apples are in the middle of the tree. You can reach them by climbing the ladder. The computer will still take part in this harvest.";
+        }
+        return "This time there is no strong wind. The apples are in the middle of the tree, and you can reach them by climbing the ladder. The computer will take part in this harvest.";
     }
     if (condition === "alone") {
         return "This time a strong wind is blowing, so the computer can't help you. Wait for the wind to die down, then pick the apples in the middle of the tree.";
@@ -375,6 +430,22 @@ function payoutAmount(trial) {
         if (isFinite(amount)) return amount;
     }
     return trial ? trial.rewardAmount : 0;
+}
+
+// Apple rows on the picker-practice legend, from the picker days that are scheduled.
+function pickerLegendAppleRows() {
+    const order = ["upper", "middle", "lower"];
+    const seen = {};
+    (StimulusSettings.blocks || []).forEach((block) => {
+        if (isSupportBlock(block)) return;
+        blockSocialConditions(block).forEach((name) => {
+            const condition = conditionOf(name);
+            if (!condition || !condition.apples) return;
+            seen[condition.apples.replace("_apple", "")] = true;
+        });
+    });
+    const rows = order.filter((row) => seen[row]);
+    return rows.length ? rows : ["middle"];
 }
 
 function blockSocialConditions(block) {

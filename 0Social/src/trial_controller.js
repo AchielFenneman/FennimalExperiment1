@@ -1274,7 +1274,8 @@ class TrialController {
     async partnerClimbAndPick() {
         const top = this.partnerLadder.topPoint();
         let aim = top;
-        if ((this.trial.socialCondition === "support_low" || this.stand) && this.apples.length) {
+        const spec = conditionOf(this.trial.socialCondition);
+        if (spec && spec.apples !== "upper_apple" && this.apples.length) {
             const spots = this.apples.map((apple) => this.scenePointOf(apple));
             const avgY = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length;
             aim = this.ladderPointForY(this.partnerLadder, avgY + this.partner.height * 0.42);

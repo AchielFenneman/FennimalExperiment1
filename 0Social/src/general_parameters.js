@@ -2,6 +2,9 @@
 
 const GenParam = {
     screen: { width: 1920, height: 1080 },
+    // Tree pictures on the picker-practice legend and on offer cards.
+    // The harvest scene still shows the tree either way.
+    useTreeIcons: false,
 
     // Cash bonus for collected points. Participants only ever see this dollar rate.
     // The completion code's number is dollar cents times gbpPerUsd, rounded to
@@ -23,7 +26,9 @@ const GenParam = {
     supportOfferHoldMs: 1500,
     appleFadeMs: 500,
     ladderSnapPauseMs: 500,
-    partnerSequenceMs: 5000,
+    // The partner's walk, ladder, climb, and branch pull are paced to finish in this time.
+    // A longer value slows those movements. The wind on an alone trial lasts the same time.
+    partnerSequenceMs: 6000,
     partnerBeatMs: 200,
     // Windy helper trial: after the gust, the partner waits this long at the ladder before climbing.
     standPickBeatMs: 500,

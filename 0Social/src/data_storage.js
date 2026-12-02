@@ -7,7 +7,7 @@
 const OPEN_RESPONSE_FIELDS = [
     "partnerHelpful",
     "cooperationDifference",
-    "instructionsAndTaskClear",
+    "windyOrTogether",
     "generalComments",
     "partnerRealBelief"
 ];
@@ -456,5 +456,4 @@ function showStudyCompletedScreen(message) {
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 }
-
-console.log("Ready")
+conslole.log("Load ready")

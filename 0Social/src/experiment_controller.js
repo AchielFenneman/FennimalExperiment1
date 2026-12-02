@@ -775,21 +775,23 @@ class ExperimentController {
         const width = GenParam.screen.width;
         const margin = 56;
         const gap = 28;
-        const tableW = (width - margin * 2 - gap * 2) / 3;
         const columns = [
             Object.keys(StimulusSettings.rewardLevels).map((level) => StimulusSettings.rewardLevels[level]).sort((a, b) => b - a).map((amount) => ({
                 icon: makePointMedal(amount),
                 text: rewardLegendText(amount)
-            })),
-            [
-                { icon: this.cloneTypeIcon("upper_apple"), text: appleLegendText("upper") },
-                { icon: this.cloneTypeIcon("middle_apple"), text: appleLegendText("middle") }
-            ],
-            [
-                { icon: this.makeMysteryPartner(parent), text: overviewPartnerLegendText(true) },
-                { icon: makeWindIcon(), text: overviewPartnerLegendText(false) }
-            ]
+            }))
         ];
+        if (GenParam.useTreeIcons) {
+            columns.push(pickerLegendAppleRows().map((row) => ({
+                icon: this.cloneTypeIcon(row + "_apple"),
+                text: appleLegendText(row)
+            })));
+        }
+        columns.push([
+            { icon: this.makeMysteryPartner(parent), text: overviewPartnerLegendText(true) },
+            { icon: makeWindIcon(), text: overviewPartnerLegendText(false) }
+        ]);
+        const tableW = (width - margin * 2 - gap * (columns.length - 1)) / columns.length;
         columns.forEach((rows, index) => {
             this.drawLegendTable(parent, margin + index * (tableW + gap), top, tableW, tableH, rows);
         });
@@ -1173,22 +1175,27 @@ class ExperimentController {
 
         const medal = makePointMedal(trial.rewardAmount);
         offerCard.appendChild(medal);
-        placeByHeight(medal, cx - 170, cy, GenParam.medalHeightPx);
 
-        const typeIcon = this.cloneTypeIcon(condition.apples);
-        offerCard.appendChild(typeIcon);
-        const treeX = cx + 40;
-        placeByHeight(typeIcon, treeX, cy, 200);
+        let typeIcon = null;
         let company;
-        if (trial.socialCondition === "alone") {
-            company = makeWindIcon();
-            offerCard.appendChild(company);
-            placeByHeight(company, treeX + 168, cy, 108);
-        } else {
+        const alone = trial.socialCondition === "alone";
+        if (alone) company = makeWindIcon();
+        else {
             company = this.icons.create(actor.gender, "front", actor.colors);
             company.classList.add("offer-partner");
+        }
+        if (GenParam.useTreeIcons) {
+            typeIcon = this.cloneTypeIcon(condition.apples);
+            offerCard.appendChild(typeIcon);
+            const treeX = cx + 40;
+            placeByHeight(medal, cx - 170, cy, GenParam.medalHeightPx);
+            placeByHeight(typeIcon, treeX, cy, 200);
             offerCard.appendChild(company);
-            placeByHeight(company, treeX + 148, cy + 6, 220);
+            placeByHeight(company, alone ? treeX + 168 : treeX + 148, alone ? cy : cy + 6, alone ? 108 : 220);
+        } else {
+            placeByHeight(medal, cx - 140, cy, GenParam.medalHeightPx);
+            offerCard.appendChild(company);
+            placeByHeight(company, cx + 140, alone ? cy : cy + 6, alone ? 108 : 220);
         }
 
         let shownAt = 0;
@@ -1228,7 +1235,8 @@ class ExperimentController {
                     company: company,
                     reject: rejectButton
                 };
-                if (options.practice) await this.explainPracticeOffer(targets);
+                if (options.practice && options.practiceBrief) await this.explainPracticeOfferBrief(targets, trial);
+                else if (options.practice) await this.explainPracticeOffer(targets, trial);
                 else await this.explainOffer(trial, targets);
             }
         } finally {
@@ -1239,14 +1247,15 @@ class ExperimentController {
         return decision;
     }
 
-    async showPracticeOffer() {
+    async showPracticeOffer(socialCondition, walkthrough) {
         const computer = this.computerPartner();
         await this.showOffer({
             rewardAmount: StimulusSettings.practiceBlock.rewardAmount,
-            socialCondition: "cooperation-required"
+            socialCondition: socialCondition
         }, true, {
             lockReject: true,
             practice: true,
+            practiceBrief: !walkthrough,
             partner: computer
         });
     }
@@ -1305,16 +1314,56 @@ class ExperimentController {
         return { accepted: accepted, decisionTimeMs: null };
     }
 
-    async explainPracticeOffer(targets) {
+    async explainPracticeOffer(targets, trial) {
+        const condition = trial && trial.socialCondition;
+        const upper = condition === "cooperation-required";
+        const windy = isWindyCondition(condition);
         const bubble = new SpeechBubble(this.svg);
         const steps = [
-            { target: targets.card, text: "This is an offer. It shows the reward, where the apples are, and whether your partner takes part.", preferredSide: "up" },
-            { target: targets.medal, text: "This medal is the reward the picker earns for harvesting the tree in time.", preferredSide: "up" },
-            { target: targets.apples, text: "These apples are up high. The helper holds the branch down so the picker can reach them.", preferredSide: "up" },
-            { target: targets.company, text: "This is the computer, standing in for a partner. On this offer, the computer will help.", preferredSide: "up" },
-            { target: targets.reject, text: "If you do not like this offer, you can choose to reject it. You will then receive a new offer after a brief wait.", preferredSide: "up" }
+            {
+                target: targets.card,
+                text: windy
+                    ? (GenParam.useTreeIcons
+                        ? "This is an offer. It shows the reward, where the apples are, and that a strong wind is blowing."
+                        : "This is an offer. It shows the reward, and that a strong wind is blowing.")
+                    : (GenParam.useTreeIcons
+                        ? "This is an offer. It shows the reward, where the apples are, and whether your partner takes part."
+                        : "This is an offer. It shows the reward, and whether your partner takes part."),
+                preferredSide: "up"
+            },
+            { target: targets.medal, text: "This medal is the reward the picker earns for harvesting the tree in time.", preferredSide: "up" }
         ];
+        if (targets.apples) steps.push({
+            target: targets.apples,
+            text: upper
+                ? "These apples are up high. The helper holds the branch down so the picker can reach them."
+                : "These apples are in the middle of the tree. You can reach them by climbing the ladder.",
+            preferredSide: "up"
+        });
+        steps.push(
+            {
+                target: targets.company,
+                text: windy
+                    ? "This is a windy harvest. A strong wind is blowing, so the computer can't help you."
+                    : "This is the computer, standing in for a partner. On this offer, the computer will help.",
+                preferredSide: "up"
+            },
+            { target: targets.reject, text: "If you do not like this offer, you can choose to reject it. You will then receive a new offer after a brief wait.", preferredSide: "up" }
+        );
         for (let i = 0; i < steps.length; i++) await bubble.show(steps[i]);
+    }
+
+    // One caption on the social icon, before each picker-practice trial after the first.
+    async explainPracticeOfferBrief(targets, trial) {
+        const windy = isWindyCondition(trial && trial.socialCondition);
+        const bubble = new SpeechBubble(this.svg);
+        await bubble.show({
+            target: targets.company,
+            text: windy
+                ? "This is a windy harvest. A strong wind is blowing, so the computer can't help you."
+                : "This time the computer takes part in the harvest.",
+            preferredSide: "up"
+        });
     }
 
     // Same continue-to-advance captions as the practice trial. The choice stays locked until the last one closes.
@@ -1323,10 +1372,10 @@ class ExperimentController {
         const bubble = new SpeechBubble(this.svg);
         const steps = [
             { target: targets.card, text: lines.intro, preferredSide: "up" },
-            { target: targets.medal, text: lines.reward, preferredSide: "up" },
-            { target: targets.apples, text: lines.apples, preferredSide: "up" },
-            { target: targets.company, text: lines.partner, preferredSide: "up" }
+            { target: targets.medal, text: lines.reward, preferredSide: "up" }
         ];
+        if (targets.apples) steps.push({ target: targets.apples, text: lines.apples, preferredSide: "up" });
+        steps.push({ target: targets.company, text: lines.partner, preferredSide: "up" });
         if (lines.reject) steps.push({ target: targets.reject, text: lines.reject, preferredSide: "up" });
         for (let i = 0; i < steps.length; i++) await bubble.show(steps[i]);
     }
@@ -1374,20 +1423,18 @@ class ExperimentController {
         let trialIndex = 0;
         for (let section = 0; section < sections.length; section++) {
             const part = sections[section];
-            if (part.kind === "picker") {
-                await this.showPickerPractice();
-                await this.showPracticeOffer();
-                this.pickerOfferExplained = true;
-            } else if (part.kind === "helper") {
-                await this.showHelperPracticeIntro();
-            } else if (part.intro) {
-                await this.showPracticeIntro(part.intro);
-            }
-            const trials = part.trials || [];
+            const trials = practiceSectionTrials(part);
+            if (part.kind === "picker") await this.showPickerPractice();
+            else if (part.kind === "helper") await this.showHelperPracticeIntro();
+            else if (part.intro) await this.showPracticeIntro(part.intro);
             for (let i = 0; i < trials.length; i++) {
                 const spec = trials[i];
                 if (!StimulusSettings.conditions[spec.socialCondition]) {
                     throw new Error("Practice trial uses an unknown condition: " + spec.socialCondition);
+                }
+                if (part.kind === "picker") {
+                    await this.showPracticeOffer(spec.socialCondition, i === 0);
+                    if (i === 0) this.pickerOfferExplained = true;
                 }
                 const known = ["brief", "support", "wind", "full"];
                 const guide = known.indexOf(spec.guide) === -1 ? "full" : spec.guide;
@@ -1491,8 +1538,8 @@ class ExperimentController {
                 text: "Did you notice a difference between the trials in which " + name + " cooperated, versus the other trials?"
             },
             {
-                id: "instructionsAndTaskClear",
-                text: "Were the instructions and the task sufficiently easy and clear?"
+                id: "windyOrTogether",
+                text: "Did you rather play windy harvests or harvests together with " + name + "? Why?"
             },
             {
                 id: "generalComments",
@@ -1507,7 +1554,7 @@ class ExperimentController {
         const responses = {
             partnerHelpful: "",
             cooperationDifference: "",
-            instructionsAndTaskClear: "",
+            windyOrTogether: "",
             generalComments: "",
             partnerRealBelief: 50
         };
