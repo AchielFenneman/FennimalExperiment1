@@ -456,4 +456,4 @@ function showStudyCompletedScreen(message) {
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 }
-conslole.log("Load ready")
+console.log("Load ready")
