@@ -6,7 +6,7 @@ const StimulusSettings = {
     experimentCode: "social_dm",
     // Harvest clock, counted from when the trial opens. The partner's opening
     // sequence is separate and does not change with this.
-    trialTimeoutMs: 10000,
+    trialTimeoutMs: 8000,
     // Waiting screen before an offer is presented.
     daySearchText: "Searching for trees with ripe apples",
 
@@ -32,13 +32,16 @@ const StimulusSettings = {
     // Helping day: the apple height follows the picker days. Optional cooperation
     // gives middle apples, required cooperation gives high apples, and both
     // give a mix. windStandCount windy helper trials stand in for the alone trials.
-    // The day plays that whole set. dayLength is not used for this block.
+    // The day plays that whole set once. Rejected offers are shown and do not
+    // come back. dayLength is not used for this block.
+    // The partner accepts only medium and high. Those two each appear twice, so
+    // four helping harvests are played, plus the two rejected low offers.
+    // Three wind trials stand in for the alone trials.
     // Picker day: one of each magnitude for alone and cooperation-optional, so 8 offers.
     blocks: [
         {
             blockType: "support",
-            blockType: "support",
-            rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 },
+            rewardCounts: { lowest: 1, low: 1, medium: 2, high: 2 },
             windStandCount: 3
         },
         { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
@@ -112,8 +115,10 @@ const StimulusSettings = {
         alone: { apples: "middle_apple", swatch: "#e23b3b", wind: true },
         "cooperation-required": { apples: "upper_apple", swatch: "#2f6fed" },
         "cooperation-optional": { apples: "middle_apple", swatch: "#2f9e4f" },
-        // support_middle matches cooperation-optional. support_high matches
+        // support_middle matches cooperation-optional: on a real helping day the
+        // partner can pick before the branch is down. support_high matches
         // cooperation-required, and the partner picks only after the branch is down.
+        // Helper practice waits at every height, so the branch is always lowered first.
         // support_low stays available and is not scheduled by the helper day.
         support_low: { apples: "lower_apple", swatch: "#e07a2f", role: "support" },
         support_middle: { apples: "middle_apple", swatch: "#2a9d8f", role: "support" },
@@ -209,9 +214,7 @@ function pickerPracticeParagraphs() {
 function helperPracticeParagraphs() {
     const fixed = StimulusSettings.helperReward;
     const pointWord = fixed === 1 ? "point" : "points";
-    const reach = cooperationSchedule().required
-        ? "You move the ladder on the right, climb it, and press S to lower the branch. Your partner climbs the ladder on the left and picks the apples. When the apples are up high, your partner picks them after the branch is down."
-        : "You move the ladder on the right, climb it, and press S to lower the branch. Your partner climbs the ladder on the left and picks the apples.";
+    const reach = "You move the ladder on the right, climb it, and press S to lower the branch. Your partner climbs the ladder on the left and picks the apples after the branch is down.";
     return [
         "Next we will practice the helper. You do not choose the offers. Your partner decides, and you do not see the details. " + reach + " You earn a fixed " + fixed + " " + pointWord + " for each harvest. On a windy harvest, your partner climbs the ladder and picks the apples."
     ];
@@ -392,14 +395,14 @@ function practiceBubbleText(trial) {
             time: "Let's practice helping. This circle shows the time you have to lower the branch. Climb the ladder on the right, then press S.",
             reward: "This medal is the reward for this harvest. Those points are added to your total.",
             total: "This is the total points you have earned during the experiment.",
-            partner: "You are helping the computer. You climb the ladder on the right and press S to lower the branch. The computer climbs the ladder on the left and picks the apples.",
+            partner: "You are helping the computer. You climb the ladder on the right and press S to lower the branch. The computer climbs the ladder on the left and picks the apples after the branch is down.",
             ladder: "Walk to the ladder on the right with A and D, then hold space to drag it to the tree. You climb it automatically, and the rope attaches on its own.",
             branch: "",
             pull: "Press S to lower the branch. It comes down on its own and locks at the bottom.",
             apples: "",
             difference: trial.socialCondition === "support_high"
                 ? "This time the apples are up high. You lower the branch, and the computer picks them after the branch is down."
-                : "This time the apples are in the middle of the tree. The computer can pick them before you finish lowering the branch."
+                : "This time the apples are in the middle of the tree. You lower the branch, and the computer picks them after the branch is down."
         };
     }
     return {

@@ -330,4 +330,3 @@ window.resolveParticipantSessionClaim = async function () {
         forceNew: forceNew
     };
 };
-console.log("ALL GOOD")

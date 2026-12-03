@@ -402,12 +402,28 @@ html, body {
 .ladder-target,
 .ladder-held,
 .partner-target,
-.partner-active,
 .partner-held {
     filter:
         drop-shadow(0 0 3px #ffffff)
         drop-shadow(0 0 12px var(--ladder-glow, #ff9f1a))
         drop-shadow(0 0 24px var(--ladder-glow, #ff9f1a));
+}
+
+/* Practice partner is gray. A gray drop-shadow disappears on the gray ladder,
+   so these use a light gray rim instead. */
+.practice-partner.partner-target,
+.practice-partner.partner-held,
+.practice-partner.apple-glow {
+    filter: url("#practice-partner-glow");
+}
+
+.practice-flash {
+    animation: practice-partner-flash 0.7s ease-out;
+}
+
+@keyframes practice-partner-flash {
+    0%, 42% { filter: url("#practice-partner-glow"); }
+    100% { filter: none; }
 }
 
 .ladder-near {
@@ -437,15 +453,18 @@ html, body {
 }
 
 .apple-ready {
-    filter:
-        drop-shadow(0 0 2px #ffffff)
-        drop-shadow(0 0 4px #fff6c2)
-        drop-shadow(0 0 12px #ffbf00);
     cursor: pointer;
 }
 
-#trial-scene .apple-ready path {
-    stroke: #fff4b0;
+.apple-glow {
+    filter:
+        drop-shadow(0 0 2px #ffffff)
+        drop-shadow(0 0 6px var(--apple-glow, #ffbf00))
+        drop-shadow(0 0 16px var(--apple-glow, #ffbf00));
+}
+
+#trial-scene .apple-glow path {
+    stroke: #ffffff;
     stroke-width: 2.6px;
     paint-order: stroke fill;
 }
@@ -499,11 +518,15 @@ html, body {
     cursor: pointer;
 }
 
-.branch-ready {
+.branch-ready,
+.branch-outline {
     filter:
         drop-shadow(0 0 2px #ffffff)
-        drop-shadow(0 0 6px #fff6c2)
-        drop-shadow(0 0 16px #ffbf00);
+        drop-shadow(0 0 6px var(--branch-glow, #ffbf00))
+        drop-shadow(0 0 16px var(--branch-glow, #ffbf00));
+}
+
+.branch-ready {
     cursor: pointer;
 }
 
@@ -523,13 +546,13 @@ html, body {
     0% {
         filter:
             drop-shadow(0 0 2px #ffffff)
-            drop-shadow(0 0 8px #f0e2ff);
+            drop-shadow(0 0 8px var(--flash-glow, #9b4dff));
     }
     40% {
         filter:
             drop-shadow(0 0 4px #ffffff)
-            drop-shadow(0 0 14px #e4c6ff)
-            drop-shadow(0 0 28px #9b4dff);
+            drop-shadow(0 0 14px var(--flash-glow, #9b4dff))
+            drop-shadow(0 0 28px var(--flash-glow, #9b4dff));
     }
     100% {
         filter: none;

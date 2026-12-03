@@ -111,8 +111,6 @@ class TrialController {
         this.apples = [];
         this.clockPaused = false;
         this.clockPauseMark = 0;
-        this.clockFrozen = false;
-        this.supportSecured = false;
         this.standHarvestStarted = false;
         this.pullProgress = 0;
         this.bubble = null;
@@ -935,17 +933,62 @@ class TrialController {
         return Math.hypot(base.x - this.playerTreeBase.x, base.y - this.playerTreeBase.y) <= GenParam.snapDistancePx / this.scale;
     }
 
+    // Each outline uses the jacket of the person it belongs to.
+    // A ladder keeps that outline until it is locked against the tree.
+    // Windy helper: the participant has no ladder outline. The partner's short ladder does.
+    // Helper cooperation: the participant's tall ladder, and the partner's short ladder.
+    // Picker windy: the participant's short ladder only. Picker cooperation adds the partner's tall ladder.
     markLadderTargets() {
-        if (this.stand) return;
-        const playerGlow = this.outfitGlow(this.player, "#ff9f1a");
-        const partnerGlow = this.trial.practice ? "#9a9a9a" : this.outfitGlow(this.partner, "#9b4dff");
-        this.playerLadder.group.style.setProperty("--ladder-glow", playerGlow);
-        this.partnerLadder.group.style.setProperty("--ladder-glow", partnerGlow);
-        this.partner.inner.style.setProperty("--ladder-glow", partnerGlow);
-        this.playerLadder.group.classList.add("ladder-target");
+        this.playerGlow = this.outfitGlow(this.player, "#ff9f1a");
+        // Practice partner wears gray. Force that highlight color even if the
+        // jacket sample falls through to the purple template fill.
+        this.partnerGlow = this.trial.practice ? "#9e9e9e" : this.outfitGlow(this.partner, "#9b4dff");
+        this.playerLadder.group.style.setProperty("--ladder-glow", this.playerGlow);
+        this.partnerLadder.group.style.setProperty("--ladder-glow", this.partnerGlow);
+        const appleGlow = this.support || this.stand ? this.partnerGlow : this.playerGlow;
+        this.apples.forEach((apple) => apple.style.setProperty("--apple-glow", appleGlow));
+        if (this.branch) this.branch.style.setProperty("--branch-glow", this.playerGlow);
+        if (!this.stand) this.playerLadder.group.classList.add("ladder-target");
         if (this.trial.socialCondition !== "alone") {
             this.partnerLadder.group.classList.add("partner-target");
+            if (this.trial.practice) {
+                this.ensurePracticePartnerGlow();
+                this.partnerLadder.group.classList.add("practice-partner");
+            }
         }
+    }
+
+    // A soft gray rim. The usual colored drop-shadow is invisible on the gray ladder.
+    ensurePracticePartnerGlow() {
+        const svg = this.scene.ownerSVGElement;
+        if (!svg || svg.querySelector("#practice-partner-glow")) return;
+        let defs = svg.querySelector("defs");
+        if (!defs) {
+            defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+            svg.insertBefore(defs, svg.firstChild);
+        }
+        const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+        filter.id = "practice-partner-glow";
+        filter.setAttribute("x", "-50%");
+        filter.setAttribute("y", "-50%");
+        filter.setAttribute("width", "200%");
+        filter.setAttribute("height", "200%");
+        filter.setAttribute("color-interpolation-filters", "sRGB");
+        filter.innerHTML = [
+            '<feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="outer"/>',
+            '<feFlood flood-color="#9e9e9e" flood-opacity="1" result="mid"/>',
+            '<feComposite in="mid" in2="outer" operator="in" result="outerRim"/>',
+            '<feGaussianBlur in="outerRim" stdDeviation="1.1" result="soft"/>',
+            '<feMorphology in="SourceAlpha" operator="dilate" radius="1.7" result="inner"/>',
+            '<feFlood flood-color="#f2f2f2" flood-opacity="1" result="light"/>',
+            '<feComposite in="light" in2="inner" operator="in" result="innerRim"/>',
+            "<feMerge>",
+            '<feMergeNode in="soft"/>',
+            '<feMergeNode in="innerRim"/>',
+            '<feMergeNode in="SourceGraphic"/>',
+            "</feMerge>"
+        ].join("");
+        defs.appendChild(filter);
     }
 
     outfitGlow(actor, fallback) {
@@ -958,6 +1001,10 @@ class TrialController {
         this.playerLadder.group.classList.toggle("ladder-near", mode === "near");
         this.playerLadder.group.classList.toggle("ladder-held", mode === "held");
         if (!mode && this.snapped) this.playerLadder.group.classList.remove("ladder-target");
+    }
+
+    releasePartnerLadder() {
+        this.partnerLadder.group.classList.remove("partner-target", "partner-held");
     }
 
     snapLadder() {
@@ -1034,7 +1081,7 @@ class TrialController {
         if (!this.alive || this.resolved) return;
         this.partnerLadder.placeBase(this.partnerTreeBase.x, this.partnerTreeBase.y);
         this.partner.setFeet(this.partnerTreeBase.x, this.partnerTreeBase.y);
-        this.partnerLadder.group.classList.remove("partner-target");
+        this.releasePartnerLadder();
         this.partner.setPose("back");
         const top = this.partnerLadder.topPoint();
         await this.moveActor(this.partner, top.x, top.y, this.partnerMs(GenParam.partnerClimbMs));
@@ -1061,6 +1108,7 @@ class TrialController {
         await wait(this.partnerMs(GenParam.vinePullBeatMs));
         if (!this.alive || this.resolved) return;
 
+        this.flashBranch(this.partnerGlow);
         await tween(this.partnerMs(GenParam.vinePullMs), (t) => {
             this.setBranchPose(this.branchRotationDeg() * t);
             this.setVine(lerp(GenParam.vineSagHold, GenParam.vineSagTaut, t));
@@ -1068,10 +1116,7 @@ class TrialController {
         if (!this.alive || this.resolved) return;
         this.setVine(GenParam.vineSagTaut);
         this.partner.inner.classList.remove("partner-active");
-        this.partnerLadder.group.classList.remove("partner-held");
-        this.partnerLadder.group.classList.remove("partner-target");
-        this.branch.classList.add("support-flash");
-        this.apples.forEach((apple) => apple.classList.add("support-flash"));
+        this.releasePartnerLadder();
         this.fadePartnerName();
         this.branchDone = true;
         this.enableApplesIfReady();
@@ -1080,6 +1125,16 @@ class TrialController {
     setBranchPose(angle) {
         const motion = "rotate(" + angle + " " + this.pivot.x + " " + this.pivot.y + ")";
         this.branch.setAttribute("transform", motion + (this.branchRest ? " " + this.branchRest : ""));
+    }
+
+    // A short outline in the color of whoever is lowering the branch.
+    flashBranch(color) {
+        if (!this.branch) return;
+        const flashClass = this.trial.practice ? "practice-flash" : "support-flash";
+        this.branch.style.setProperty("--flash-glow", color);
+        this.branch.classList.remove("support-flash", "practice-flash");
+        void this.branch.getBBox();
+        this.branch.classList.add(flashClass);
     }
 
     buildVine() {
@@ -1165,6 +1220,12 @@ class TrialController {
         this.branch.classList.toggle("branch-ready", !!on);
     }
 
+    // Held while the S key asks the participant to lower the branch.
+    showBranchOutline(on) {
+        if (!this.branch) return;
+        this.branch.classList.toggle("branch-outline", !!on);
+    }
+
     onBranchPointer(event) {
         if (event) {
             event.preventDefault();
@@ -1202,6 +1263,7 @@ class TrialController {
         this.pullProgress = 0;
         this.pullStarted = false;
         this.showHint("pull");
+        this.showBranchOutline(true);
         if (this.guidesPracticeActions()) this.showPracticeBubble("pull");
     }
 
@@ -1211,6 +1273,7 @@ class TrialController {
         if (!this.support && this.phase !== "pull") return;
         this.phase = "pull";
         this.pullStarted = true;
+        this.showBranchOutline(false);
         if (this.clockPaused) {
             if (this.bubble) this.bubble.hide(true);
             this.setClockPaused(false);
@@ -1239,12 +1302,8 @@ class TrialController {
         this.setBranchPose(this.branchRotationDeg());
         this.setVine(GenParam.vineSagTaut);
         this.branchDone = true;
-        this.supportSecured = true;
         this.phase = "partner-pick";
-        this.clockFrozen = true;
-        if (!this.practiceOvertime) this.setClockWarning(false);
         this.highlightBranch(false);
-        this.branch.classList.add("support-flash");
         this.showHint("partner-pick");
         if (this.bubble) this.bubble.hide(true);
     }
@@ -1263,6 +1322,10 @@ class TrialController {
         const foot = this.partnerLadder.basePoint();
         await this.walkTo(this.partner, foot.x, foot.y, this.helperPartnerSpeed());
         if (!this.alive || this.resolved) return;
+        if (Math.random() < GenParam.helperLadderFumbleChance) {
+            await this.fumbleSupportLadder();
+            if (!this.alive || this.resolved) return;
+        }
         await this.dragSupportLadder();
         if (!this.alive || this.resolved) return;
         this.partner.setPose("back");
@@ -1281,6 +1344,27 @@ class TrialController {
 
     helperPartnerSpeed() {
         return this.speed * GenParam.helperPartnerSpeedScale;
+    }
+
+    // The ladder stays where it is. The partner steps right, as if the grab key
+    // was missed, pauses, and walks back to the same spot before the real drag.
+    async fumbleSupportLadder() {
+        const fromX = this.partner.x;
+        const fromY = this.partner.y;
+        const span = GenParam.helperLadderFumblePx;
+        const wanted = uniform(span[0], span[1]) / this.scale;
+        const travel = Math.min(wanted, Math.max(0, this.maxX - fromX - 4));
+        if (travel < 6) return;
+        const speed = this.helperPartnerSpeed();
+        const ms = travel / speed * 1000;
+        this.partner.setPose("right");
+        await this.moveActor(this.partner, fromX + travel, fromY, ms);
+        if (!this.alive || this.resolved) return;
+        const pause = GenParam.helperLadderFumblePauseMs;
+        await wait(uniform(pause[0], pause[1]));
+        if (!this.alive || this.resolved) return;
+        this.partner.setPose("left");
+        await this.moveActor(this.partner, fromX, fromY, ms);
     }
 
     async dragSupportLadder() {
@@ -1303,8 +1387,7 @@ class TrialController {
         if (!this.alive || this.resolved) return;
         this.partnerLadder.placeBase(this.partnerTreeBase.x, this.partnerTreeBase.y);
         this.partner.setFeet(this.partnerTreeBase.x, this.partnerTreeBase.y);
-        this.partnerLadder.group.classList.remove("partner-held");
-        this.partnerLadder.group.classList.remove("partner-target");
+        this.releasePartnerLadder();
     }
 
     waitUntil(predicate) {
@@ -1342,9 +1425,15 @@ class TrialController {
     }
 
     async partnerClimbAndPick() {
+        const spec = conditionOf(this.trial.socialCondition);
+        // Helper practice always waits, including middle apples, so the participant
+        // lowers the branch and sees it move before any apple is picked.
+        if (this.trial.practice && this.support) {
+            await this.waitUntil(() => this.branchDone);
+            if (!this.alive || this.resolved || !this.branchDone) return;
+        }
         const top = this.partnerLadder.topPoint();
         let aim = top;
-        const spec = conditionOf(this.trial.socialCondition);
         if (spec && spec.apples !== "upper_apple" && this.apples.length) {
             const spots = this.apples.map((apple) => this.scenePointOf(apple));
             const avgY = spots.reduce((sum, spot) => sum + spot.y, 0) / spots.length;
@@ -1361,6 +1450,7 @@ class TrialController {
             await this.waitUntil(() => this.branchDone);
             if (!this.alive || this.resolved || !this.branchDone) return;
         }
+        this.showPickableApples();
         const order = this.apples.slice().sort((a, b) => this.scenePointOf(a).x - this.scenePointOf(b).x);
         for (let i = 0; i < order.length; i++) {
             if (!this.alive || this.resolved) return;
@@ -1378,7 +1468,7 @@ class TrialController {
     collectApple(apple) {
         if (!apple || apple.dataset.picked === "1") return;
         apple.dataset.picked = "1";
-        apple.classList.remove("apple-ready");
+        apple.classList.remove("apple-ready", "apple-glow", "practice-partner");
         apple.style.pointerEvents = "none";
         apple.style.transition = "opacity " + GenParam.appleFadeMs + "ms linear";
         apple.style.opacity = "0";
@@ -1680,6 +1770,16 @@ class TrialController {
         };
     }
 
+    showPickableApples() {
+        const partnerApples = this.trial.practice && (this.support || this.stand);
+        if (partnerApples) this.ensurePracticePartnerGlow();
+        this.apples.forEach((apple) => {
+            if (apple.dataset.picked === "1") return;
+            apple.classList.add("apple-glow");
+            if (partnerApples) apple.classList.add("practice-partner");
+        });
+    }
+
     enableApplesIfReady() {
         if (this.support) return;
         if (!this.climbDone || this.resolved) return;
@@ -1690,6 +1790,7 @@ class TrialController {
         }
         const starting = this.phase !== "pick";
         this.phase = "pick";
+        this.showPickableApples();
         this.apples.forEach((apple) => apple.classList.add("apple-ready"));
         this.showHint("pick");
         if (starting && this.fullPracticeGuide()) this.showPracticeBubble("apples");
@@ -1703,7 +1804,7 @@ class TrialController {
         event.stopPropagation();
         if (this.resolved || !apple.classList.contains("apple-ready") || apple.dataset.picked === "1") return;
         apple.dataset.picked = "1";
-        apple.classList.remove("apple-ready");
+        apple.classList.remove("apple-ready", "apple-glow", "practice-partner");
         apple.style.pointerEvents = "none";
         apple.style.transition = "opacity " + GenParam.appleFadeMs + "ms linear";
         apple.style.opacity = "0";
@@ -1713,7 +1814,7 @@ class TrialController {
 
     updateTimer(now) {
         if (this.trial.alignTest) return;
-        if (this.clockFrozen || this.supportSecured || this.practiceOvertime) return;
+        if (this.practiceOvertime) return;
         if (this.clockPaused) return;
         const elapsed = now - this.t0;
         const timeout = StimulusSettings.trialTimeoutMs;
@@ -1773,9 +1874,10 @@ class TrialController {
             rewardObtained: inTime
         };
         this.onOutcome(result);
-        if (inTime || this.helperPay) this.clock.remove();
-        const ending = (inTime || this.helperPay) ? this.playReward() : this.playFail();
-        ending.then(() => this.close(result));
+        this.payoffEarned = inTime || this.helperPay;
+        this.payoffTimedOut = !inTime;
+        if (this.payoffEarned) this.clock.remove();
+        this.showPayoff().then(() => this.close(result));
     }
 
     fail() {
@@ -1784,6 +1886,7 @@ class TrialController {
         this.phase = "resolve";
         if (this.bubble) this.bubble.hide(true);
         this.highlightBranch(false);
+        this.showBranchOutline(false);
         if (this.partner && this.partner.inner) this.partner.inner.classList.remove("partner-active");
         this.stopWind();
         const result = {
@@ -1791,46 +1894,214 @@ class TrialController {
             rewardObtained: false
         };
         this.onOutcome(result);
-        if (this.helperPay) {
-            this.clock.remove();
-            this.playReward().then(() => this.close(result));
-            return;
-        }
-        this.playFail().then(() => this.close(result));
+        this.payoffEarned = !!this.helperPay;
+        this.payoffTimedOut = true;
+        if (this.helperPay) this.clock.remove();
+        this.showPayoff().then(() => this.close(result));
     }
 
-    async playReward() {
-        const centerX = GenParam.screen.width / 2;
-        const centerY = GenParam.screen.height / 2;
+    // Two rows. The top row is the participant: the medal animation on a picker
+    // trial, or the fixed amount on a helper trial. The bottom row is the partner.
+    // A helper trial hides the offer, so a finished one shows ? and a timeout shows
+    // the red circle. A picker trial pays the partner the fixed helper amount.
+    async showPayoff() {
+        if (!this.alive) return;
+        const layout = this.payoffLayout();
+        const earned = this.payoffEarned === true;
+        const pickerFail = !earned && !this.helperPay;
+        const fade = GenParam.fadeMs / 2;
+
+        const fades = [
+            tween(fade, (t) => { this.mask.style.opacity = String(t); }, () => this.alive)
+        ];
+        if (pickerFail) {
+            fades.push(tween(fade, (t) => { this.medalSpin.style.opacity = String(1 - t); }, () => this.alive));
+        }
+        await Promise.all(fades);
+        if (!this.alive) return;
+
+        if (pickerFail) this.prepareFailClock();
+        const board = this.buildPayoffBoard(layout, pickerFail);
+        this.root.appendChild(this.medalSpin);
+        if (this.clock.parentNode) this.root.appendChild(this.clock);
+
+        await Promise.all([
+            tween(fade, (t) => {
+                this.mask.setAttribute("fill", lerpHex(GenParam.colors.mask, "#ffffff", t));
+            }, () => this.alive),
+            tween(fade, (t) => { board.style.opacity = String(t); }, () => this.alive)
+        ]);
+        if (!this.alive) return;
+
+        if (this.helperPay) await this.fadeInPlayerMedal(layout);
+        else if (earned) await this.playMedalToSlot(layout);
+        else await this.playClockToSlot(layout);
+        if (!this.alive) return;
+
+        await this.fadeInPartnerToken(layout);
+        if (!this.alive) return;
+
+        if (pickerFail) {
+            await tween(GenParam.fadeMs, (t) => { this.failCaption.style.opacity = String(t); }, () => this.alive);
+            await wait(GenParam.failHoldMs);
+            return;
+        }
+        await wait(GenParam.payoffHoldMs);
+        if (!this.alive) return;
+        await this.absorbMedalToScore();
+    }
+
+    payoffLayout() {
+        const tokenHeight = 175;
+        const clockDiameter = this.clockRadius * 2 + 12;
+        return {
+            portraitX: 600,
+            nameX: 790,
+            tokenX: 1240,
+            playerY: 400,
+            partnerY: 760,
+            portraitHeight: 250,
+            tokenHeight: tokenHeight,
+            medalScale: tokenHeight / GenParam.medalHeightPx,
+            clockScale: tokenHeight / clockDiameter
+        };
+    }
+
+    buildPayoffBoard(layout, pickerFail) {
+        const board = el("g", { class: "payoff-board" });
+        board.style.opacity = "0";
+        board.style.pointerEvents = "none";
+        this.root.appendChild(board);
+        this.addPayoffPerson(board, "player", layout.playerY, layout);
+        this.addPayoffPerson(board, "partner", layout.partnerY, layout);
+        if (pickerFail) {
+            const caption = el("g", { class: "fail-caption-group" });
+            caption.style.opacity = "0";
+            const textY = layout.partnerY + layout.tokenHeight / 2 + 88;
+            const centerX = GenParam.screen.width / 2;
+            [
+                "You ran out of time!",
+                "You did not earn any points for this harvest."
+            ].forEach((line, index) => {
+                caption.appendChild(centerText(line, centerX, textY + index * 56, 42, "fail-caption"));
+            });
+            board.appendChild(caption);
+            this.failCaption = caption;
+        }
+        this.payoffBoard = board;
+        return board;
+    }
+
+    addPayoffPerson(board, who, y, layout) {
+        const group = el("g", { class: "payoff-" + who });
+        const icon = this.createIcon(who, "front");
+        group.appendChild(icon);
+        board.appendChild(group);
+        placeByHeight(icon, layout.portraitX, y, layout.portraitHeight);
+        const text = who === "player" ? this.payoffPlayerName() : (this.partnerName || "Your partner");
+        const label = el("text", { x: layout.nameX, y: y, class: "payoff-name" });
+        label.textContent = text;
+        label.setAttribute("dominant-baseline", "central");
+        label.setAttribute("font-size", "42");
+        label.setAttribute("font-weight", "700");
+        label.setAttribute("fill", "#1c1c1c");
+        group.appendChild(label);
+        const maxWidth = layout.tokenX - layout.tokenHeight / 2 - layout.nameX - 28;
+        const width = label.getComputedTextLength();
+        if (width > maxWidth && width > 0) {
+            label.setAttribute("font-size", String(Math.max(26, Math.floor(42 * maxWidth / width))));
+        }
+    }
+
+    payoffPlayerName() {
+        const name = (this.playerName || "").trim();
+        return name ? name + " (you)" : "You";
+    }
+
+    async fadeInPlayerMedal(layout) {
+        const x = layout.tokenX;
+        const y = layout.playerY;
+        const scale = layout.medalScale;
+        this.placeMedal(x, y, scale * 0.86);
+        this.medalSpin.style.opacity = "0";
+        this.medalSpin.style.visibility = "visible";
+        await tween(GenParam.rewardMoveMs, (t) => {
+            this.medalSpin.style.opacity = String(t);
+            this.placeMedal(x, y, lerp(scale * 0.86, scale, t));
+        }, () => this.alive);
+    }
+
+    async playMedalToSlot(layout) {
+        const x = layout.tokenX;
+        const y = layout.playerY;
+        const scale = layout.medalScale;
         const fromX = this.medalX;
         const fromY = this.medalY;
-        const fade = GenParam.fadeMs / 2;
-        await tween(fade, (t) => { this.mask.style.opacity = String(t); }, () => this.alive);
-        await tween(fade, (t) => {
-            this.mask.setAttribute("fill", lerpHex(GenParam.colors.mask, "#ffffff", t));
+        const fromScale = this.medalScale || 1;
+        await tween(GenParam.rewardMoveMs / 2, (t) => {
+            this.placeMedal(
+                lerp(fromX, x, t),
+                lerp(fromY, y, t),
+                lerp(fromScale, scale, t)
+            );
         }, () => this.alive);
-        if (this.helperPay) {
-            this.medalSpin.style.visibility = "visible";
-            this.placeMedal(centerX, centerY, 3);
-            this.medalSpin.style.opacity = "0";
-            await tween(GenParam.rewardMoveMs / 2, (t) => {
-                this.medalSpin.style.opacity = String(t);
-            }, () => this.alive);
-        } else {
-            await tween(GenParam.rewardMoveMs / 2, (t) => {
-                this.placeMedal(lerp(fromX, centerX, t), lerp(fromY, centerY, t), lerp(1, 3, t));
-            }, () => this.alive);
-        }
-        spawnSparkles(this.root, centerX, centerY);
-        await tween(160, (t) => {
-            const scale = 3 * (1 + 0.16 * Math.sin(t * Math.PI));
-            this.medalSpin.setAttribute("transform", "translate(" + centerX + " " + centerY + ") scale(" + scale + ")");
-        }, () => this.alive);
-        await wait(GenParam.rewardHoldMs / 2);
         if (!this.alive) return;
+        spawnSparkles(this.root, x, y);
+        await tween(160, (t) => {
+            const pulse = scale * (1 + 0.16 * Math.sin(t * Math.PI));
+            this.medalSpin.setAttribute("transform", "translate(" + x + " " + y + ") scale(" + pulse + ")");
+        }, () => this.alive);
+        if (!this.alive) return;
+        this.placeMedal(x, y, scale);
+    }
+
+    prepareFailClock() {
+        const red = GenParam.colors.failRed;
+        this.ring.setAttribute("stroke-dashoffset", "0");
+        this.ring.style.stroke = red;
+        this.clockTrack.style.stroke = red;
+        this.clockTrack.style.fill = "#ffd5d5";
+    }
+
+    async playClockToSlot(layout) {
+        const x = layout.tokenX;
+        const y = layout.playerY;
+        const fromX = this.clockX;
+        const fromY = this.clockY;
+        await tween(GenParam.failMoveMs, (t) => {
+            const eased = t * t * (3 - 2 * t);
+            this.placeClock(
+                lerp(fromX, x, eased),
+                lerp(fromY, y, eased),
+                lerp(1, layout.clockScale, eased)
+            );
+        }, () => this.alive);
+    }
+
+    partnerPayoffToken() {
+        if (this.helperPay) return this.payoffTimedOut ? makeFailBadge() : makeUnknownMedal();
+        return makePointMedal(Number(StimulusSettings.helperReward));
+    }
+
+    async fadeInPartnerToken(layout) {
+        const token = this.partnerPayoffToken();
+        const holder = el("g", { class: "payoff-partner-token" });
+        holder.style.opacity = "0";
+        holder.style.pointerEvents = "none";
+        holder.appendChild(token);
+        this.payoffBoard.appendChild(holder);
+        placeByHeight(token, layout.tokenX, layout.partnerY, layout.tokenHeight);
+        await tween(GenParam.fadeMs / 2, (t) => {
+            holder.style.opacity = String(t);
+        }, () => this.alive);
+    }
+
+    async absorbMedalToScore() {
+        const fromX = this.medalX;
+        const fromY = this.medalY;
         const scoreX = GenParam.screen.width / 2;
         const scoreY = 72;
-        const startScale = this.medalScale || 3;
+        const startScale = this.medalScale || 1;
         let landedAt = 0;
         const land = () => {
             if (landedAt || !this.onRewardLanded) return;
@@ -1840,8 +2111,8 @@ class TrialController {
         await tween(GenParam.rewardAbsorbMs, (t) => {
             const eased = t * t * (3 - 2 * t);
             this.placeMedal(
-                lerp(centerX, scoreX, eased),
-                lerp(centerY, scoreY, eased),
+                lerp(fromX, scoreX, eased),
+                lerp(fromY, scoreY, eased),
                 lerp(startScale, 0.18, eased)
             );
             this.medalSpin.style.opacity = String(1 - eased);
@@ -1851,54 +2122,6 @@ class TrialController {
         land();
         const remain = GenParam.rewardFlashMs - (landedAt ? performance.now() - landedAt : 0);
         if (remain > 0) await wait(remain);
-    }
-
-    async playFail() {
-        const centerX = GenParam.screen.width / 2;
-        const centerY = GenParam.screen.height / 2 - 70;
-        const fromX = this.clockX;
-        const fromY = this.clockY;
-        const red = GenParam.colors.failRed;
-        this.ring.setAttribute("stroke-dashoffset", "0");
-        this.ring.style.stroke = red;
-        this.clockTrack.style.stroke = red;
-        this.clockTrack.style.fill = "#ffd5d5";
-        this.root.appendChild(this.clock);
-
-        const fade = GenParam.fadeMs / 2;
-        await Promise.all([
-            tween(fade, (t) => { this.mask.style.opacity = String(t); }, () => this.alive),
-            tween(fade, (t) => { this.medalSpin.style.opacity = String(1 - t); }, () => this.alive)
-        ]);
-        if (!this.alive) return;
-        await tween(fade, (t) => {
-            this.mask.setAttribute("fill", lerpHex(GenParam.colors.mask, "#ffffff", t));
-        }, () => this.alive);
-        if (!this.alive) return;
-
-        const targetScale = GenParam.failClockScale;
-        await tween(GenParam.failMoveMs, (t) => {
-            const eased = t * t * (3 - 2 * t);
-            this.placeClock(
-                lerp(fromX, centerX, eased),
-                lerp(fromY, centerY, eased),
-                lerp(1, targetScale, eased)
-            );
-        }, () => this.alive);
-        if (!this.alive) return;
-
-        const textY = centerY + this.clockRadius * targetScale + 64;
-        const caption = el("g");
-        caption.style.opacity = "0";
-        [
-            "You ran out of time!",
-            "You did not earn any points for this harvest."
-        ].forEach((line, index) => {
-            caption.appendChild(centerText(line, centerX, textY + index * 56, 42, "fail-caption"));
-        });
-        this.root.appendChild(caption);
-        await tween(GenParam.fadeMs, (t) => { caption.style.opacity = String(t); }, () => this.alive);
-        await wait(GenParam.failHoldMs);
     }
 
     close(result) {
@@ -1911,4 +2134,44 @@ class TrialController {
         this.root.remove();
         this.finish(result);
     }
+}
+
+// Same size as a point medal. Shown when a helper cannot see what the picker earned.
+function makeUnknownMedal() {
+    const group = el("g", { class: "unknown-medal" });
+    group.appendChild(el("circle", {
+        cx: 0,
+        cy: 0,
+        r: 50,
+        fill: "#ffffff",
+        stroke: "#8a8a8a",
+        "stroke-width": 6
+    }));
+    const label = centerText("?", 0, 0, 58, "offer-unknown");
+    label.style.pointerEvents = "none";
+    group.appendChild(label);
+    return group;
+}
+
+// The timed-out clock, drawn on its own so it can sit beside the partner.
+function makeFailBadge() {
+    const group = el("g", { class: "fail-badge" });
+    const red = GenParam.colors.failRed;
+    group.appendChild(el("circle", {
+        cx: 0,
+        cy: 0,
+        r: 51,
+        fill: "#ffd5d5",
+        stroke: red,
+        "stroke-width": 12
+    }));
+    group.appendChild(el("circle", {
+        cx: 0,
+        cy: 0,
+        r: 51,
+        fill: "none",
+        stroke: red,
+        "stroke-width": 12
+    }));
+    return group;
 }

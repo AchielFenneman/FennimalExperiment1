@@ -55,11 +55,15 @@ const GenParam = {
     vinePullBeatMs: 400,
     partnerClimbMs: 500,
     // Helper trials. The partner pauses before climbing, then again before each apple.
-    // The apple pauses are longer so the participant has time to lower the branch.
     supportStepBeatMs: [200, 500],
-    supportPickBeatMs: [500, 900],
+    supportPickBeatMs: [300, 600],
     // Below 1 slows the helper partner's walk, ladder drag, and climb.
-    helperPartnerSpeedScale: 0.75,
+    helperPartnerSpeedScale: 0.6,
+    // Helper trials. The partner sometimes reaches the ladder and misses the grab,
+    // steps right without it, stops, then comes back and picks it up.
+    helperLadderFumbleChance: 0.3,
+    helperLadderFumblePx: [150, 230],
+    helperLadderFumblePauseMs: [450, 800],
     climbDurationMs: 900,
     // The participant's climb and descent on a helper trial. Faster than the picker climb.
     helperClimbMs: 550,
@@ -100,6 +104,8 @@ const GenParam = {
     rewardMoveMs: 360,
     rewardHoldMs: 360,
     rewardAbsorbMs: 560,
+    // Both earnings stay up this long before the player's medal flies to the total.
+    payoffHoldMs: 800,
     // Matches the score-flash-gain duration. The counter turns green during the flight and is back to normal as the screen moves on.
     rewardFlashMs: 340,
     // Matches score-flash-loss. The offer stays up long enough to see the total drop after a rejection.

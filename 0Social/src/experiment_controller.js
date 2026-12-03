@@ -1071,23 +1071,28 @@ class ExperimentController {
     }
 
     // One block is one day. The sun advances after every accepted harvest, including one that runs out of time.
-    // A rejected offer leaves the sun where it is, and costs points only when cost_of_rejection is set. The day ends when dayLength harvests have been accepted.
-    // Offers come from that day's shuffled set. When rejections empty the set first, the same set is shuffled and started again.
+    // A rejected offer leaves the sun where it is, and costs points only when cost_of_rejection is set.
+    // A picker day ends when dayLength harvests have been accepted. If rejections empty the set first, it is shuffled and started again.
+    // A helping day plays its generated set once, including the offers the partner rejects. The sun counts only the accepted ones.
     // The offer icons are explained once, during picker practice. A helping day shows a question mark, and the partner decides.
     async runBlock(blockIndex) {
         const block = StimulusSettings.blocks[blockIndex];
         if (!block) throw new Error("Missing settings for day " + (blockIndex + 1));
         const supportBlock = isSupportBlock(block);
-        // The helping day plays every generated offer: one reward profile for each
-        // scheduled apple height, plus the windy helper trials.
+        const supportOffers = supportBlock ? (this.offerQueues[blockIndex] || []) : null;
         const dayLength = supportBlock
-            ? buildDayTrialSet(block, blockIndex + 1).length
+            ? supportOffers.filter((trial) => partnerAcceptsOffer(trial)).length
             : block.dayLength;
         if (!(dayLength > 0)) throw new Error("Day length must be at least 1.");
         let completed = 0;
         let advance = false;
         let offerIndex = 0;
-        while (completed < dayLength) {
+        const moreOffers = () => {
+            if (!supportBlock) return completed < dayLength;
+            const queue = this.offerQueues[blockIndex];
+            return !!(queue && queue.length);
+        };
+        while (moreOffers()) {
             await this.showDayInterval(completed, dayLength, true, advance);
             advance = false;
             const trial = this.takeOffer(blockIndex);
