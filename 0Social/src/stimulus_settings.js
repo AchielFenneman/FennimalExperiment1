@@ -24,8 +24,8 @@ const StimulusSettings = {
     // dayLength is how many accepted trials fill the sun's path.
     // rewardCounts is how often each reward appears for every social condition on that day.
     // A day with socialConditions uses that list. A picker day that leaves the list
-    // off uses every condition without a helper role, including cooperation-required.
-    // This pilot names alone and cooperation-optional, so cooperation-required stays
+    // off uses every condition without a helper role.
+    // This pilot names alone and cooperation-required. cooperation-optional stays
     // available and is not scheduled.
     // A rejected offer spends a place in the set and does not fill the day. When the
     // set runs out first, it is shuffled again and presented from the start.
@@ -37,16 +37,16 @@ const StimulusSettings = {
     // The partner accepts only medium and high. Those two each appear twice, so
     // four helping harvests are played, plus the two rejected low offers.
     // Three wind trials stand in for the alone trials.
-    // Picker day: one of each magnitude for alone and cooperation-optional, so 8 offers.
+    // Picker day: one of each magnitude for alone and cooperation-required, so 8 offers.
     blocks: [
         {
             blockType: "support",
             rewardCounts: { lowest: 1, low: 1, medium: 2, high: 2 },
             windStandCount: 3
         },
-        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
-        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
-        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-optional"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } }
+        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-required"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
+        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-required"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } },
+        { blockType: "picker", dayLength: 8, socialConditions: ["alone", "cooperation-required"], rewardCounts: { lowest: 1, low: 1, medium: 1, high: 1 } }
     ],
 
     // Practice with the COMPUTER stand-in, before the days. A success adds its reward.
@@ -59,10 +59,10 @@ const StimulusSettings = {
         sections: [
             {
                 kind: "picker",
-                // cooperation-required can be added back here for a later pilot.
+                // cooperation-optional can be added back here for a later pilot.
                 trials: [
                     { socialCondition: "alone", guide: "full" },
-                    { socialCondition: "cooperation-optional", guide: "brief" }
+                    { socialCondition: "cooperation-required", guide: "brief" }
                 ]
             },
             {
@@ -71,7 +71,7 @@ const StimulusSettings = {
                 // Required only: high apples. Both: high apples, then middle apples.
                 // A wind trial is added when the picker days include an alone trial.
                 trials: [
-                    { socialCondition: "support_middle", guide: "support" },
+                    { socialCondition: "support_high", guide: "support" },
                     { socialCondition: "wind_stand", guide: "wind" }
                 ]
             }
