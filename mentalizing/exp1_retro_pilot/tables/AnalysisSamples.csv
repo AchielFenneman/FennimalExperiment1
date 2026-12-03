@@ -1,0 +1,5 @@
+"sample","condition_label","n","n_sample"
+"full","direct-direct",40,75
+"full","indirect-direct",35,75
+"at_most_one_check_error","direct-direct",32,55
+"at_most_one_check_error","indirect-direct",23,55

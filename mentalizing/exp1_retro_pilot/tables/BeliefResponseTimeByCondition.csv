@@ -1,0 +1,13 @@
+"sample","condition_label","belief_response_class","n","mean_rt_ms","median_rt_ms"
+"full","direct-direct","correct_inference",27,10930.5185185185,8913
+"full","direct-direct","inference_error",3,17548,14774
+"full","direct-direct","retrieval_error",10,19685,10034.5
+"full","indirect-direct","correct_inference",15,10681.2666666667,7972
+"full","indirect-direct","inference_error",11,11788.0909090909,10114
+"full","indirect-direct","retrieval_error",9,16006.1111111111,15605
+"at_most_one_check_error","direct-direct","correct_inference",23,11004.3913043478,8913
+"at_most_one_check_error","direct-direct","inference_error",2,11770.5,11770.5
+"at_most_one_check_error","direct-direct","retrieval_error",7,15534.2857142857,10195
+"at_most_one_check_error","indirect-direct","correct_inference",13,11205.8461538462,9296
+"at_most_one_check_error","indirect-direct","inference_error",6,8767.66666666667,7956.5
+"at_most_one_check_error","indirect-direct","retrieval_error",4,15628.5,15366

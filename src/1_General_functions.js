@@ -10,7 +10,7 @@
 //   ?SEED=slides01          same world on every reload
 //   ?PROLIFIC_PID=...       seed is that id (first 10 characters)
 //   neither                 unseeded Math.random; a new draw each load
-//      ?EXP=mentalizing_exp1               (still selectable; live default is mentalizing_exp2_retro_v2)
+//      ?EXP=mentalizing_exp1               (still selectable; live default is mentalizing_exp1_retro)
 //      ?EXP=mentalizing_between_subjects   (previous live code; still selectable)
 //      ?EXP=mentalizing_exp2               (3 Fennimals; warehouse sack + box X; lost-box boost|neutral|cost)
 //      ?EXP=mentalizing_exp2&CONDITION=neutral
@@ -22,7 +22,7 @@
 //          (warehouse arm: baseline | enhanced_mentalizing | enhanced_inference_error | enhanced_retrieval_error)
 //          &FENNIMAL=A|B picks that Fennimal's cleanup. &PARTNER_LEAVES=1 picks the swap.
 //      ?EXP=mentalizing_exp1_retro
-//          (3 Fennimals; photos hide toys; belief arms direct-direct | indirect-direct | indirect-indirect)
+//          (live default; photos hide toys; belief arms, equal weight: indirect-indirect | direct-indirect)
 //      ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup&CONDITION=indirect-direct
 //      ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=warehouse_task&CONDITION=indirect-direct
 //      ?EXP=mentalizing_exp2_retro
@@ -30,7 +30,7 @@
 //      ?EXP=mentalizing_exp2_retro&CONDITION=boost|neutral|cost
 //      ?EXP=mentalizing_exp2_retro&SKIP_INTRO=1&SKIP_TO_PHASE=retrieve_lost_box&CONDITION=neutral
 //      ?EXP=mentalizing_exp2_retro_v2
-//          (live default; warehouse is indirect-indirect: A then B place covered favorite toys)
+//          (previous live design; warehouse is indirect-indirect: A then B place covered favorite toys)
 //      ?EXP=mentalizing_exp2_retro_v2&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
 //          &PARTNER_LEAVES=1 picks B's swap. &FENNIMAL=A|B picks that arrival.
 //      ?EXP=mentalizing_exp2_retro_v2&SKIP_INTRO=1&SKIP_TO_PHASE=written_memory_page&CONDITION=neutral
@@ -38,7 +38,8 @@
 //      ?CONDITION=...  (force a between-subjects arm; still consumes its one random draw)
 //          lost-box: boost | neutral | cost
 //          mentalizing_exp1 warehouse: baseline | enhanced_mentalizing | enhanced_inference_error | enhanced_retrieval_error
-//          mentalizing_exp1_retro belief formation: direct-direct | indirect-direct | indirect-indirect
+//          mentalizing_exp1_retro belief formation: indirect-indirect | direct-indirect
+//          (indirect-direct is manual_only; ?CONDITION= can still select it)
 //      ?FORCE_NEW_SESSION=1
 // ----------------------------------------------------
 let _experimentRandomFn = Math.random.bind(Math);

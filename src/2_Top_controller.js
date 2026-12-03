@@ -96,11 +96,16 @@ function resolvePositiveWeight(entry, index, where) {
 function annotateWeightedLabels(entries, where) {
     let annotated = entries.map((entry, index) => ({
         label: String(entry.label).trim(),
-        weight: resolvePositiveWeight(entry, index, where)
+        weight: resolvePositiveWeight(entry, index, where),
+        // manual_only arms stay out of the participant draw. ?CONDITION= can still select them.
+        manual_only: entry.manual_only === true
     }));
-    let pool_weight_sum = annotated.reduce((acc, entry) => acc + entry.weight, 0);
+    let drawable = annotated.filter((entry) => !entry.manual_only);
+    let pool_weight_sum = drawable.reduce((acc, entry) => acc + entry.weight, 0);
     annotated.forEach((entry) => {
-        entry.weight_proportion = pool_weight_sum > 0 ? entry.weight / pool_weight_sum : null;
+        entry.weight_proportion = (!entry.manual_only && pool_weight_sum > 0)
+            ? entry.weight / pool_weight_sum
+            : null;
     });
     return { entries: annotated, pool_weight_sum };
 }
@@ -670,12 +675,13 @@ class DataController {
 
         let entries = annotated && Array.isArray(annotated.entries) ? annotated.entries : [];
         let byLabel = new Map(entries.map((entry) => [entry.label, entry]));
+        const liveEntries = () => entries.filter((entry) => entry.manual_only !== true);
         const pack = (entry) => ({
             label: entry.label,
             weight: entry.weight,
             weight_proportion: entry.weight_proportion,
             pool_weight_sum: annotated.pool_weight_sum,
-            pool: entries.map((row) => ({
+            pool: liveEntries().map((row) => ({
                 label: row.label,
                 weight: row.weight,
                 weight_proportion: row.weight_proportion
@@ -726,8 +732,14 @@ class DataController {
             }
         }
 
-        let picked = pickWeightedIndicesWithoutReplacement(entries.map((entry) => entry.weight), 1);
-        let chosen = entries[picked[0]];
+        let drawable = liveEntries();
+        if (!drawable.length) {
+            throw new Error(
+                "DataController: condition pool for \"" + randomizationKey + "\" has no drawable arms."
+            );
+        }
+        let picked = pickWeightedIndicesWithoutReplacement(drawable.map((entry) => entry.weight), 1);
+        let chosen = drawable[picked[0]];
         let record = pack(chosen);
         return persist(record);
     }
@@ -4393,7 +4405,7 @@ class ExperimentController {
                 if (typeof Interface !== "undefined" && Interface.FenneFinder && Interface.FenneFinder.hide) {
                     Interface.FenneFinder.hide();
                 }
-                if (this.currentPhaseData.skip_instructions === true) {
+                if (this.currentPhaseData.skip_instructions === true || this.openedOnSkippedInteraction) {
                     this.flagWarehouseTaskInstructionsShown = true;
                     this.markWarehouseWorkshopInstructed();
                     this.startNextTrialInPhoneRoomPhase();

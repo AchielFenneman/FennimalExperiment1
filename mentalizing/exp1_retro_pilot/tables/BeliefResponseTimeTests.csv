@@ -1,0 +1,5 @@
+"sample","condition_label","n","test","statistic","p_value"
+"full","direct-direct",40,"kruskal_wallis",3.05658536585365,0.216905678130778
+"full","indirect-direct",35,"kruskal_wallis",4.97300625300623,0.0832003997479949
+"at_most_one_check_error","direct-direct",32,"kruskal_wallis",1.46665019762845,0.480309256189262
+"at_most_one_check_error","indirect-direct",23,"kruskal_wallis",5.92251950947602,0.0517536791468827

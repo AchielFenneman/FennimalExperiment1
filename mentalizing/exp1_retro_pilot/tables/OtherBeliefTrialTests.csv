@@ -1,0 +1,5 @@
+"question","sample","n","test","p_value"
+"partner_knowledge","full",75,"fisher_exact",0.180007826932987
+"partner_knowledge","at_most_one_check_error",55,"fisher_exact",0.755829620116548
+"reality","full",75,"fisher_exact",0.65204960689703
+"reality","at_most_one_check_error",55,"fisher_exact",0.531092805467231

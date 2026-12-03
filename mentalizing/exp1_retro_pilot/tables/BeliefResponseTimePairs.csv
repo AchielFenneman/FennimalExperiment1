@@ -1,0 +1,13 @@
+"sample","condition_label","response_a","response_b","n_a","n_b","test","p_adjustment","p_value"
+"full","direct-direct","correct_inference","inference_error",27,3,"wilcoxon_rank_sum","holm",0.500360567504138
+"full","direct-direct","correct_inference","retrieval_error",27,10,"wilcoxon_rank_sum","holm",0.500360567504138
+"full","direct-direct","inference_error","retrieval_error",3,10,"wilcoxon_rank_sum","holm",0.932646638965876
+"full","indirect-direct","correct_inference","inference_error",15,11,"wilcoxon_rank_sum","holm",0.292337558478317
+"full","indirect-direct","correct_inference","retrieval_error",15,9,"wilcoxon_rank_sum","holm",0.147293944827797
+"full","indirect-direct","inference_error","retrieval_error",11,9,"wilcoxon_rank_sum","holm",0.323320009133915
+"at_most_one_check_error","direct-direct","correct_inference","inference_error",23,2,"wilcoxon_rank_sum","holm",1
+"at_most_one_check_error","direct-direct","correct_inference","retrieval_error",23,7,"wilcoxon_rank_sum","holm",0.842101854801829
+"at_most_one_check_error","direct-direct","inference_error","retrieval_error",2,7,"wilcoxon_rank_sum","holm",1
+"at_most_one_check_error","indirect-direct","correct_inference","inference_error",13,6,"wilcoxon_rank_sum","holm",1
+"at_most_one_check_error","indirect-direct","correct_inference","retrieval_error",13,4,"wilcoxon_rank_sum","holm",0.0817453226769178
+"at_most_one_check_error","indirect-direct","inference_error","retrieval_error",6,4,"wilcoxon_rank_sum","holm",0.0856512184617828

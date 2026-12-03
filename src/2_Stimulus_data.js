@@ -1,9 +1,11 @@
 let StimulusSettings = function () {
 
-    this.Experiment_Code = ["mentalizing_exp2_retro_v2"];
-    // Live default: mentalizing_exp2_retro_v2. Open the page with no query.
-    // The previous live design stays available: ?EXP=mentalizing_exp2_retro
-    // mentalizing_exp1_retro stays available: ?EXP=mentalizing_exp1_retro
+    this.Experiment_Code = ["mentalizing_exp1_retro"];
+    // Live default: mentalizing_exp1_retro. Open the page with no query.
+    // Belief arms, equal weight: indirect-indirect | direct-indirect.
+    // indirect-direct stays manual: ?CONDITION=indirect-direct. direct-direct is off.
+    // The previous live design stays available: ?EXP=mentalizing_exp2_retro_v2
+    // Older: ?EXP=mentalizing_exp2_retro
     // Other codes: mentalizing_exp1 | mentalizing_exp2 | mentalizing_between_subjects | test | semantic_learning_star | semantic_learning_kit.
     // mentalizing_exp2: 3 Fennimals. Day 2 is broken toy, workshop X/Y/Z, then play.
     // Then warehouse (toy A into sack A, sack into box X), lost box, then the swap.
@@ -21,8 +23,8 @@ let StimulusSettings = function () {
     // mentalizing_exp1_retro: 3 Fennimals. Block 1 is a guided tour from the island
     // center (partner leads; photos hide toys). Blocks 2 and 4
     // are warehouse_task (no map travel). Each block opens on that task's instructions. Block 2 is Fennimal A
-    // (partner stays) then Fennimal B (partner leaves). Arms, equal weight:
-    // direct-direct | indirect-direct | indirect-indirect. Direct shows the toy.
+    // (partner stays) then Fennimal B (partner leaves). Live arms, equal weight:
+    // indirect-indirect | direct-indirect. Direct shows the toy.
     // Indirect keeps the "?" cover, in that Fennimal's color, and calls it their favorite toy.
     // The same colored "?" comes back out of the box. Each placement then asks what went in.
     //   ?EXP=mentalizing_exp1_retro
@@ -372,7 +374,8 @@ let StimulusSettings = function () {
         // partner stays, then Fennimal B after the partner leaves. Direct trials
         // show the toy the Fennimal places. Indirect trials keep the "?" cover,
         // colored for that Fennimal, including when it comes back out of the box.
-        // One arm per participant, equal weight. Fennimal C does not touch the box.
+        // One arm per participant. Live draw, equal weight: indirect-indirect | direct-indirect.
+        // Fennimal C does not touch the box.
         mentalizing_exp1_retro: [
 
             // BLOCK 1: photograph A, B, and C. Start at the island center.
@@ -425,15 +428,17 @@ let StimulusSettings = function () {
                             { interaction_type: "warehouse_cleanup", Fennimal: "B", box: "X", reveal_toy: true, partner_leaves_during_interaction: true }
                         ]
                     },
+                    */
+                    // Screenshot arm. ?CONDITION=indirect-direct selects it. Participants are not drawn into it.
                     {
                         label: "indirect-direct",
-                        weight: 2,
+                        weight: 1,
+                        manual_only: true,
                         trial_subblocks: [
                             { interaction_type: "warehouse_cleanup", Fennimal: "A", box: "X", mystery_note: RETRO_FAVORITE_TOY_NOTE },
                             { interaction_type: "warehouse_cleanup", Fennimal: "B", box: "X", reveal_toy: true, partner_leaves_during_interaction: true }
                         ]
                     },
-                    */
                     {
                         label: "indirect-indirect",
                         weight: 1,

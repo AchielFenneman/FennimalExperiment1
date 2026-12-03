@@ -1,0 +1,40 @@
+"variable","n","n_missing","n_unique","mean","sd","median","minimum","maximum","values"
+"subject_id",75,0,75,NA,NA,NA,NA,NA,NA
+"condition_label",75,0,2,NA,NA,NA,NA,NA,"direct-direct = 40; indirect-direct = 35"
+"age",75,0,34,38.2533333333333,11.2335084328856,36,20,72,NA
+"gender",75,0,4,NA,NA,NA,NA,NA,"woman = 41; man = 31; other = 2; don't want to say = 1"
+"colorblind",75,0,2,NA,NA,NA,NA,NA,"no = 72; yes = 3"
+"total_duration_s",75,0,73,1002.76,441.079628773444,914,512,3006,NA
+"belief_stars_earned",75,0,8,6.18666666666667,1.74521224089386,6,1,8,NA
+"memory_stars_earned",75,0,7,4.07333333333333,1.05168247871496,4,1,5,NA
+"total_stars",75,0,12,10.26,2.29623663909073,10,4.5,13,NA
+"bonus_usd",75,0,12,1.026,0.229623663909073,1,0.45,1.3,NA
+"belief_response_class",75,0,3,NA,NA,NA,NA,NA,"correct_inference = 42; retrieval_error = 19; inference_error = 14"
+"belief_selected_code",75,0,7,NA,NA,NA,NA,NA,"A = 42; B = 14; empty = 6; C = 4; X = 3; Y = 3; Z = 3"
+"belief_rt_ms",75,0,75,13047.48,11033.1488759029,9796,2091,70485,NA
+"partner_knowledge_response",75,0,3,NA,NA,NA,NA,NA,"no = 57; yes = 11; dont_know = 7"
+"partner_knowledge_correct",75,0,2,NA,NA,NA,NA,NA,"TRUE = 57; FALSE = 18"
+"partner_knowledge_rt_ms",75,0,75,5303.21333333333,3189.70522357997,4221,2029,17307,NA
+"reality_selected_code",75,0,7,NA,NA,NA,NA,NA,"B = 53; A = 7; C = 7; empty = 3; Y = 3; X = 1; Z = 1"
+"reality_correct",75,0,2,NA,NA,NA,NA,NA,"TRUE = 53; FALSE = 22"
+"reality_rt_ms",75,0,75,6233.21333333333,6740.13353042267,4332,2035,54520,NA
+"placement_first_outcome",75,0,3,NA,NA,NA,NA,NA,"correct = 56; incorrect = 17; dont_remember = 2"
+"placement_first_selected",75,0,4,NA,NA,NA,NA,NA,"A = 56; B = 14; C = 3; dont_remember = 2"
+"placement_first_rt_ms",75,0,75,14336.1866666667,10528.4658191602,11518,4012,62590,NA
+"placement_second_outcome",75,0,3,NA,NA,NA,NA,NA,"correct = 49; incorrect = 21; dont_remember = 5"
+"placement_second_selected",75,0,4,NA,NA,NA,NA,NA,"B = 49; C = 11; A = 10; dont_remember = 5"
+"placement_second_rt_ms",75,0,73,8215.85333333333,4928.74612828832,6861,2336,32079,NA
+"favorite_toy_A_outcome",75,0,3,NA,NA,NA,NA,NA,"correct = 64; incorrect = 9; dont_remember = 2"
+"favorite_toy_A_selected",75,0,5,NA,NA,NA,NA,NA,"A = 64; C = 6; dont_remember = 2; Z = 2; B = 1"
+"favorite_toy_A_rt_ms",75,0,75,6987.85333333333,6280.8017040634,5236,2223,48630,NA
+"favorite_toy_B_outcome",75,0,3,NA,NA,NA,NA,NA,"correct = 65; incorrect = 9; dont_remember = 1"
+"favorite_toy_B_selected",75,0,5,NA,NA,NA,NA,NA,"B = 65; C = 6; A = 2; dont_remember = 1; Z = 1"
+"favorite_toy_B_rt_ms",75,0,75,6720.69333333333,5030.14176086663,5239,2110,31940,NA
+"favorite_toy_C_outcome",75,0,3,NA,NA,NA,NA,NA,"correct = 66; incorrect = 8; dont_remember = 1"
+"favorite_toy_C_selected",75,0,4,NA,NA,NA,NA,NA,"C = 66; A = 4; B = 4; dont_remember = 1"
+"favorite_toy_C_rt_ms",75,0,75,7770.2,7409.52481424909,6131,2072,53221,NA
+"n_check_errors",75,0,5,0.84,1.0139566598766,0,0,4,NA
+"n_idle_events",75,0,10,1.66666666666667,2.68294580604942,1,0,19,NA
+"idle_time_s",75,0,38,101.106666666667,287.006336371024,36,0,2251,NA
+"n_window_out_events",75,0,12,1.41333333333333,2.63086325023583,0,0,14,NA
+"window_out_time_s",75,2,21,61.0547945205479,286.42562009141,0,0,2253,NA

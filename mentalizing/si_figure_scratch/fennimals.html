@@ -23,6 +23,19 @@
       cursor: pointer;
     }
     button:hover { background: #f4f4f4; }
+    .toolbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .toolbar label { display: flex; gap: 8px; align-items: center; }
+    svg.heads-only .Fennimal_body { display: none !important; }
+    .panel.is-clear {
+      background-color: #fff;
+      background-image:
+        linear-gradient(45deg, #d5d5d5 25%, transparent 25%),
+        linear-gradient(-45deg, #d5d5d5 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #d5d5d5 75%),
+        linear-gradient(-45deg, transparent 75%, #d5d5d5 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
     table { border-collapse: separate; border-spacing: 14px 16px; }
     th { text-align: left; font-size: 0.95rem; vertical-align: bottom; }
     td { vertical-align: top; }
@@ -72,18 +85,9 @@
     const CELL_PX = 220;
     const MASK_OPACITY = 0.8;
 
-    function hashString(str) {
-      let h = 2166136261;
-      for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-      }
-      return h >>> 0;
-    }
-
-    function pickLocation(headId, region) {
+    function pickLocation(region) {
       const list = LOCATIONS[region];
-      return list[hashString(headId + "|" + region) % list.length];
+      return list[Math.floor(Math.random() * list.length)];
     }
 
     function locationLabel(loc) {
@@ -280,6 +284,96 @@
     }
 
     const exports = [];
+    const SCENE_W = 1920;
+    const SCENE_H = 1080;
+    // Sky_Layer in Main.svg uses this shift so the sky fills the 1920×1080 scene.
+    const SKY_SHIFT = "translate(-1048 -2414)";
+    let skyLibrary = null;
+    let skyScopeSerial = 0;
+
+    async function loadSkyLibrary() {
+      const response = await fetch("../../SVG/Main.svg");
+      if (!response.ok) throw new Error("Main.svg returned " + response.status);
+      const doc = new DOMParser().parseFromString(await response.text(), "image/svg+xml");
+      if (doc.querySelector("parsererror")) throw new Error("Could not read Main.svg");
+      const defs = doc.querySelector("defs");
+      if (!defs) throw new Error("Main.svg has no sky paint definitions");
+      const skies = {};
+      REGION_ORDER.forEach((region) => {
+        const node = doc.getElementById("sky_" + region);
+        if (!node) throw new Error("Main.svg has no sky for " + region);
+        skies[region] = node;
+      });
+      skyLibrary = { defs, skies };
+    }
+
+    function skyClone(region) {
+      const sky = skyLibrary.skies[region].cloneNode(true);
+      sky.removeAttribute("id");
+      sky.removeAttribute("class");
+      sky.setAttribute("display", "inline");
+      sky.style.display = "inline";
+      return sky;
+    }
+
+    // Each cell copies the sky paint servers. Their ids have to be unique, or the
+    // browser paints every cell with whichever copy it finds first.
+    function scopePaintRefs(root, prefix) {
+      const map = {};
+      root.querySelectorAll("[id]").forEach((node) => {
+        const id = node.getAttribute("id");
+        if (!id || map[id]) return;
+        map[id] = prefix + id;
+        node.setAttribute("id", map[id]);
+      });
+      const apply = (value) => {
+        if (!value || value.indexOf("#") < 0) return value;
+        return value.replace(/#([A-Za-z_][\w:.-]*)/g, (full, id) => (
+          map[id] ? "#" + map[id] : full
+        ));
+      };
+      root.querySelectorAll("*").forEach((node) => {
+        Array.from(node.attributes).forEach((attr) => {
+          if (attr.name === "id") return;
+          const next = apply(attr.value);
+          if (next !== attr.value) node.setAttribute(attr.name, next);
+        });
+      });
+    }
+
+    // Region sky, then the location photo stretched across the same scene the study uses.
+    // The frame crops that scene into the cell, so the sky shows through the photo.
+    function appendBackdrop(parent, region, loc, cellW, cellH) {
+      const ns = "http://www.w3.org/2000/svg";
+      const frame = document.createElementNS(ns, "svg");
+      frame.setAttribute("x", "0");
+      frame.setAttribute("y", "0");
+      frame.setAttribute("width", String(cellW));
+      frame.setAttribute("height", String(cellH));
+      frame.setAttribute("viewBox", "0 0 " + SCENE_W + " " + SCENE_H);
+      frame.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      frame.setAttribute("overflow", "hidden");
+      frame.style.pointerEvents = "none";
+      frame.appendChild(skyLibrary.defs.cloneNode(true));
+
+      const wrap = document.createElementNS(ns, "g");
+      wrap.setAttribute("transform", SKY_SHIFT);
+      wrap.appendChild(skyClone(region));
+      frame.appendChild(wrap);
+      skyScopeSerial += 1;
+      scopePaintRefs(frame, "sky" + skyScopeSerial + "_");
+
+      const image = document.createElementNS(ns, "image");
+      image.setAttribute("href", "../../Locations/" + region + "_" + loc + ".png");
+      image.setAttribute("x", "0");
+      image.setAttribute("y", "0");
+      image.setAttribute("width", String(SCENE_W));
+      image.setAttribute("height", String(SCENE_H));
+      image.setAttribute("preserveAspectRatio", "none");
+      frame.appendChild(image);
+      parent.appendChild(frame);
+      return frame;
+    }
 
     async function build() {
       const intro = document.getElementById("intro");
@@ -288,6 +382,7 @@
         GenParam = new GENERALPARAM();
         await loadTemplates("SVG/Heads.svg", "Fennimal_head");
         await loadTemplates("SVG/Bodies.svg", "Fennimal_body");
+        await loadSkyLibrary();
       } catch (err) {
         status.hidden = false;
         status.textContent = "Could not load the Fennimal artwork. Open this page from the experiment server.";
@@ -324,7 +419,7 @@
       const displayW = Math.round(CELL_PX * (cellW / cellH));
       const displayH = CELL_PX;
 
-      intro.textContent = "Each cell is one head on that region’s body, in the resting pose, centered in one shared frame. The photo is a location from that region, cropped rather than stretched, with the same white veil used when a Fennimal is met.";
+      intro.textContent = "Each cell is one head on that region’s body, in the resting pose, centered in one shared frame. The region’s sky sits behind the location photo, and the same white veil used when a Fennimal is met sits over the photo. Reload the page for a new location in each cell. Transparent background hides the sky, the photo, and the veil, and the PNG keeps that area empty. Heads only keeps the head and fills the frame with it.";
 
       const table = document.createElement("table");
       const thead = document.createElement("thead");
@@ -364,17 +459,12 @@
           const displayScale = displayH / cellH;
           svg.style.transform = "scale(" + displayScale + ")";
 
-          const loc = pickLocation(headId, region);
-          const image = document.createElementNS(ns, "image");
-          image.setAttribute("href", "../../Locations/" + region + "_" + loc + ".png");
-          image.setAttribute("x", "0");
-          image.setAttribute("y", "0");
-          image.setAttribute("width", String(cellW));
-          image.setAttribute("height", String(cellH));
-          image.setAttribute("preserveAspectRatio", "xMidYMid slice");
-          svg.appendChild(image);
+          const loc = pickLocation(region);
+          const backdrop = appendBackdrop(svg, region, loc, cellW, cellH);
+          backdrop.setAttribute("class", "cell-backdrop");
 
           const veil = document.createElementNS(ns, "rect");
+          veil.setAttribute("class", "cell-veil");
           veil.setAttribute("x", "0");
           veil.setAttribute("y", "0");
           veil.setAttribute("width", String(cellW));
@@ -405,13 +495,38 @@
           td.appendChild(figure);
           tr.appendChild(td);
 
-          exports.push({ item, filename, loc, region });
+          exports.push({ item, filename, loc, region, svg });
         }
         tbody.appendChild(tr);
       }
       table.appendChild(tbody);
 
       const bar = document.createElement("p");
+      bar.className = "toolbar";
+      const clearLabel = document.createElement("label");
+      const clearBox = document.createElement("input");
+      clearBox.type = "checkbox";
+      clearBox.id = "transparent-bg";
+      clearLabel.appendChild(clearBox);
+      clearLabel.appendChild(document.createTextNode("Transparent background"));
+      clearBox.addEventListener("change", () => {
+        const hide = clearBox.checked;
+        document.querySelectorAll(".cell-backdrop, .cell-veil").forEach((el) => {
+          el.style.display = hide ? "none" : "";
+        });
+        document.querySelectorAll(".panel").forEach((panel) => {
+          panel.classList.toggle("is-clear", hide);
+        });
+      });
+      bar.appendChild(clearLabel);
+      const headLabel = document.createElement("label");
+      const headBox = document.createElement("input");
+      headBox.type = "checkbox";
+      headBox.id = "heads-only";
+      headLabel.appendChild(headBox);
+      headLabel.appendChild(document.createTextNode("Heads only"));
+      headBox.addEventListener("change", () => applyHeads());
+      bar.appendChild(headLabel);
       const all = document.createElement("button");
       all.type = "button";
       all.textContent = "Download all as ZIP";
@@ -424,9 +539,9 @@
           for (const row of exports) {
             const canvas = await renderOne(row.item, row.filename, row);
             const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-            files.push({ name: row.filename, data: new Uint8Array(await png.arrayBuffer()) });
+            files.push({ name: exportFilename(row.filename), data: new Uint8Array(await png.arrayBuffer()) });
           }
-          downloadBlob(zipStore(files), "fennimals.zip");
+          downloadBlob(zipStore(files), zipName());
         } finally {
           all.disabled = false;
           all.textContent = previous;
@@ -436,24 +551,173 @@
       document.getElementById("root").appendChild(bar);
       document.getElementById("root").appendChild(table);
 
+      const skyImages = {};
+
+      async function renderSky(region) {
+        if (skyImages[region]) return skyImages[region];
+        const ns = "http://www.w3.org/2000/svg";
+        const skySvg = document.createElementNS(ns, "svg");
+        skySvg.setAttribute("xmlns", ns);
+        skySvg.setAttribute("width", String(SCENE_W));
+        skySvg.setAttribute("height", String(SCENE_H));
+        skySvg.setAttribute("viewBox", "0 0 " + SCENE_W + " " + SCENE_H);
+        skySvg.appendChild(skyLibrary.defs.cloneNode(true));
+        const wrap = document.createElementNS(ns, "g");
+        wrap.setAttribute("transform", SKY_SHIFT);
+        wrap.appendChild(skyClone(region));
+        skySvg.appendChild(wrap);
+        scopePaintRefs(skySvg, "export" + region + "_");
+        const xml = new XMLSerializer().serializeToString(skySvg);
+        const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const painted = new Image();
+        await new Promise((resolve, reject) => {
+          painted.onload = () => resolve();
+          painted.onerror = () => reject(new Error("Could not draw the " + region + " sky"));
+          painted.src = url;
+        });
+        URL.revokeObjectURL(url);
+        skyImages[region] = painted;
+        return painted;
+      }
+
+      // The photo is stretched across the 1920×1080 scene, then that scene is cropped
+      // into the cell. The same crop is used for the sky, so the two stay aligned.
+      function drawSceneSlice(ctx, img, destW, destH) {
+        const frameRatio = SCENE_W / SCENE_H;
+        const destRatio = destW / destH;
+        let sx = 0;
+        let sy = 0;
+        let sw = SCENE_W;
+        let sh = SCENE_H;
+        if (frameRatio > destRatio) {
+          sw = SCENE_H * destRatio;
+          sx = (SCENE_W - sw) / 2;
+        } else {
+          sh = SCENE_W / destRatio;
+          sy = (SCENE_H - sh) / 2;
+        }
+        const pngW = img.naturalWidth;
+        const pngH = img.naturalHeight;
+        ctx.drawImage(
+          img,
+          sx / SCENE_W * pngW,
+          sy / SCENE_H * pngH,
+          sw / SCENE_W * pngW,
+          sh / SCENE_H * pngH,
+          0, 0, destW, destH
+        );
+      }
+
+      function zipName() {
+        const parts = ["fennimals"];
+        if (headBox.checked) parts.push("head");
+        if (clearBox.checked) parts.push("nobg");
+        return parts.join("_") + ".zip";
+      }
+
+      function exportFilename(filename) {
+        let name = filename;
+        if (headBox.checked) name = name.replace(/\.png$/, "_head.png");
+        if (clearBox.checked) name = name.replace(/\.png$/, "_nobg.png");
+        return name;
+      }
+
+      // One shared window, the same shape as the full-body cell, large enough for every head.
+      function measureHeadWindows() {
+        let widest = 0;
+        let tallest = 0;
+        const boxes = exports.map((row) => {
+          const head = row.item.fen.getElementsByClassName("Fennimal_head")[0];
+          const box = head ? visualBox(row.svg, head) : { x: 0, y: 0, width: cellW, height: cellH };
+          widest = Math.max(widest, box.width);
+          tallest = Math.max(tallest, box.height);
+          return box;
+        });
+        const aspect = cellW / cellH;
+        let windowW = widest * 1.12;
+        let windowH = tallest * 1.12;
+        if (windowW / windowH > aspect) windowH = windowW / aspect;
+        else windowW = windowH * aspect;
+        if (windowW > cellW) {
+          windowW = cellW;
+          windowH = cellW / aspect;
+        }
+        if (windowH > cellH) {
+          windowH = cellH;
+          windowW = cellH * aspect;
+        }
+        exports.forEach((row, index) => {
+          const box = boxes[index];
+          let x = box.x + box.width / 2 - windowW / 2;
+          let y = box.y + box.height / 2 - windowH / 2;
+          if (x < 0) x = 0;
+          if (y < 0) y = 0;
+          if (x + windowW > cellW) x = Math.max(0, cellW - windowW);
+          if (y + windowH > cellH) y = Math.max(0, cellH - windowH);
+          row.item.headWindow = { x: x, y: y, width: windowW, height: windowH };
+        });
+      }
+
+      function applyHeads() {
+        const on = headBox.checked;
+        exports.forEach((row) => {
+          row.svg.classList.toggle("heads-only", on);
+          const view = on && row.item.headWindow
+            ? row.item.headWindow
+            : { x: 0, y: 0, width: cellW, height: cellH };
+          row.svg.setAttribute("viewBox", view.x + " " + view.y + " " + view.width + " " + view.height);
+        });
+      }
+
+      function paintBackground(ctx, destW, destH, img, sky) {
+        coverDraw(ctx, sky, destW, destH);
+        drawSceneSlice(ctx, img, destW, destH);
+        ctx.fillStyle = "rgba(255,255,255," + MASK_OPACITY + ")";
+        ctx.fillRect(0, 0, destW, destH);
+      }
+
       async function renderOne(item, filename, meta) {
         const found = meta || exports.find((row) => row.item === item);
-        const img = await loadImage("../../Locations/" + found.region + "_" + found.loc + ".png");
         const scale = 3;
         const canvas = document.createElement("canvas");
         canvas.width = displayW * scale;
         canvas.height = displayH * scale;
         const ctx = canvas.getContext("2d");
-        coverDraw(ctx, img, canvas.width, canvas.height);
-        ctx.fillStyle = "rgba(255,255,255," + MASK_OPACITY + ")";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const view = headBox.checked && item.headWindow
+          ? item.headWindow
+          : { x: 0, y: 0, width: cellW, height: cellH };
+        if (!clearBox.checked) {
+          const img = await loadImage("../../Locations/" + found.region + "_" + found.loc + ".png");
+          const sky = await renderSky(found.region);
+          if (view.width === cellW && view.height === cellH && view.x === 0 && view.y === 0) {
+            paintBackground(ctx, canvas.width, canvas.height, img, sky);
+          } else {
+            const full = document.createElement("canvas");
+            full.width = canvas.width;
+            full.height = canvas.height;
+            paintBackground(full.getContext("2d"), full.width, full.height, img, sky);
+            ctx.drawImage(
+              full,
+              view.x / cellW * full.width,
+              view.y / cellH * full.height,
+              view.width / cellW * full.width,
+              view.height / cellH * full.height,
+              0, 0, canvas.width, canvas.height
+            );
+          }
+        }
 
         const lone = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         lone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         lone.setAttribute("width", String(cellW));
         lone.setAttribute("height", String(cellH));
-        lone.setAttribute("viewBox", "0 0 " + cellW + " " + cellH);
+        lone.setAttribute("viewBox", view.x + " " + view.y + " " + view.width + " " + view.height);
         const clone = item.fen.cloneNode(true);
+        if (headBox.checked) {
+          const body = clone.getElementsByClassName("Fennimal_body")[0];
+          if (body) body.style.display = "none";
+        }
         lone.appendChild(clone);
         const xml = new XMLSerializer().serializeToString(lone);
         const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
@@ -470,8 +734,10 @@
       }
 
       function exportOne(item, filename) {
-        return renderOne(item, filename).then((canvas) => downloadPng(canvas, filename));
+        return renderOne(item, filename).then((canvas) => downloadPng(canvas, exportFilename(filename)));
       }
+
+      measureHeadWindows();
     }
 
     build();

@@ -1,0 +1,11 @@
+"question","sample","n","test","p_value"
+"placement_first","full",75,"fisher_exact",0.0313868310279772
+"placement_first","at_most_one_check_error",55,"fisher_exact",0.692729409584896
+"placement_second","full",75,"fisher_exact",0.222196973097459
+"placement_second","at_most_one_check_error",55,"fisher_exact",0.640763767091141
+"favorite_toy_A","full",75,"fisher_exact",0.495376175519182
+"favorite_toy_A","at_most_one_check_error",55,"fisher_exact",0.675707207249928
+"favorite_toy_B","full",75,"fisher_exact",0.596833806122328
+"favorite_toy_B","at_most_one_check_error",55,"fisher_exact",0.435102877145052
+"favorite_toy_C","full",75,"fisher_exact",0.46109810873718
+"favorite_toy_C","at_most_one_check_error",55,"fisher_exact",0.999999999999988
