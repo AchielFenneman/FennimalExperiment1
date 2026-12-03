@@ -456,3 +456,5 @@ function showStudyCompletedScreen(message) {
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 }
+
+console.log("GO")
