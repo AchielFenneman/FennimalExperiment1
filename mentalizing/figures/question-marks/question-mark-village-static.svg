@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-39 -39 78 78" width="312" height="312" role="img" aria-labelledby="title">
+  <title id="title">Indirect-trial question mark, the Village, shimmer halfway</title>
+  <defs>
+    <!-- Mid-sweep frame of the 2.4s sheen: band centered, strength 0.45. -->
+    <linearGradient id="sheen-village" gradientUnits="userSpaceOnUse" x1="-68.9" y1="-68.9" x2="68.9" y2="68.9">
+      <stop offset="0.34" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.50" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.66" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="-39" y="-39" width="78" height="78" rx="13" fill="#7d0101"/>
+  <text x="0" y="0" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-family="Arial, sans-serif" font-weight="700" font-size="64">?</text>
+  <g opacity="0.45">
+    <rect x="-39" y="-39" width="78" height="78" rx="13" fill="url(#sheen-village)"/>
+  </g>
+</svg>

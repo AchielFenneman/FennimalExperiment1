@@ -22,9 +22,9 @@
 //          (warehouse arm: baseline | enhanced_mentalizing | enhanced_inference_error | enhanced_retrieval_error)
 //          &FENNIMAL=A|B picks that Fennimal's cleanup. &PARTNER_LEAVES=1 picks the swap.
 //      ?EXP=mentalizing_exp1_retro
-//          (live default; photos hide toys; belief arms, equal weight: indirect-indirect | direct-indirect)
-//      ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup&CONDITION=indirect-direct
-//      ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=warehouse_task&CONDITION=indirect-direct
+//          (live default; photos hide toys; belief arm: indirect-indirect only)
+//      ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
+//      ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=warehouse_task
 //      ?EXP=mentalizing_exp2_retro
 //          (previous live design; participant packs toy A, stores the sack, then swaps in toy B)
 //      ?EXP=mentalizing_exp2_retro&CONDITION=boost|neutral|cost
@@ -34,12 +34,17 @@
 //      ?EXP=mentalizing_exp2_retro_v2&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
 //          &PARTNER_LEAVES=1 picks B's swap. &FENNIMAL=A|B picks that arrival.
 //      ?EXP=mentalizing_exp2_retro_v2&SKIP_INTRO=1&SKIP_TO_PHASE=written_memory_page&CONDITION=neutral
+//      ?EXP=mentalizing_exp2_retro_v3
+//          (previous live design; A's toy, then the box is decorated, then B's toy)
+//      ?EXP=mentalizing_exp2_retro_v3&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
+//          &PARTNER_LEAVES=1 picks B's swap. The first warehouse_task is still the workshop.
+//      ?EXP=mentalizing_exp2_retro_v3&SKIP_INTRO=1&SKIP_TO_PHASE=written_memory_page&CONDITION=neutral
 //      ?SKIP_TO_DECORATION=1       (seeded figure capture: skip intro, open the lost-box decoration sequence)
 //      ?CONDITION=...  (force a between-subjects arm; still consumes its one random draw)
 //          lost-box: boost | neutral | cost
 //          mentalizing_exp1 warehouse: baseline | enhanced_mentalizing | enhanced_inference_error | enhanced_retrieval_error
-//          mentalizing_exp1_retro belief formation: indirect-indirect | direct-indirect
-//          (indirect-direct is manual_only; ?CONDITION= can still select it)
+//          mentalizing_exp1_retro belief formation: indirect-indirect
+//          (direct-indirect, indirect-direct, and direct-direct are commented out)
 //      ?FORCE_NEW_SESSION=1
 // ----------------------------------------------------
 let _experimentRandomFn = Math.random.bind(Math);

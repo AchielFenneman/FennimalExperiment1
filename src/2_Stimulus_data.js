@@ -2,9 +2,9 @@ let StimulusSettings = function () {
 
     this.Experiment_Code = ["mentalizing_exp1_retro"];
     // Live default: mentalizing_exp1_retro. Open the page with no query.
-    // Belief arms, equal weight: indirect-indirect | direct-indirect.
-    // indirect-direct stays manual: ?CONDITION=indirect-direct. direct-direct is off.
-    // The previous live design stays available: ?EXP=mentalizing_exp2_retro_v2
+    // Belief arm: indirect-indirect only. Both placements keep the "?" cover.
+    // direct-indirect, indirect-direct, and direct-direct are commented out.
+    // Previous live designs: ?EXP=mentalizing_exp2_retro_v3 | ?EXP=mentalizing_exp2_retro_v2
     // Older: ?EXP=mentalizing_exp2_retro
     // Other codes: mentalizing_exp1 | mentalizing_exp2 | mentalizing_between_subjects | test | semantic_learning_star | semantic_learning_kit.
     // mentalizing_exp2: 3 Fennimals. Day 2 is broken toy, workshop X/Y/Z, then play.
@@ -23,17 +23,18 @@ let StimulusSettings = function () {
     // mentalizing_exp1_retro: 3 Fennimals. Block 1 is a guided tour from the island
     // center (partner leads; photos hide toys). Blocks 2 and 4
     // are warehouse_task (no map travel). Each block opens on that task's instructions. Block 2 is Fennimal A
-    // (partner stays) then Fennimal B (partner leaves). Live arms, equal weight:
-    // indirect-indirect | direct-indirect. Direct shows the toy.
+    // (partner stays) then Fennimal B (partner leaves). Live arm: indirect-indirect.
+    // Both placements keep the "?" cover. direct-indirect, indirect-direct, and
+    // direct-direct are commented out. Direct would show the toy.
     // Indirect keeps the "?" cover, in that Fennimal's color, and calls it their favorite toy.
     // The same colored "?" comes back out of the box. Each placement then asks what went in.
     //   ?EXP=mentalizing_exp1_retro
-    //   ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup&CONDITION=indirect-direct
+    //   ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
     // Postcard day: ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=postcard_task
     // include_full_sequence_at_start plays each Fennimal's recording once before the first postcard.
     // blocks lists each pass: Fennimals, force_replay_first, postcard_type A|B|C,
     // optional_distractor_toys, repair_toy_sticker, and show_instructions_bubble.
-    // Warehouse block: ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=warehouse_task&CONDITION=indirect-direct
+    // Warehouse block: ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=warehouse_task
     // Written memory page: ?EXP=mentalizing_exp1_retro&SKIP_INTRO=1&SKIP_TO_PHASE=written_memory_page
     // mentalizing_exp2_retro: same days as mentalizing_exp1_retro, then one change each.
     // The warehouse is three participant moves (no Fennimal): toy A into sack A,
@@ -56,6 +57,13 @@ let StimulusSettings = function () {
     //   ?EXP=mentalizing_exp2_retro_v2&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
     //   &PARTNER_LEAVES=1 picks B's swap. The first warehouse_task is still the workshop.
     //   ?EXP=mentalizing_exp2_retro_v2&SKIP_INTRO=1&SKIP_TO_PHASE=written_memory_page&CONDITION=neutral
+    // mentalizing_exp2_retro_v3: previous live design. Same days as mentalizing_exp2_retro_v2.
+    // The lost-box decoration sits between the two warehouse placements: Fennimal A's toy,
+    // then the decoration, then Fennimal B's toy.
+    //   ?EXP=mentalizing_exp2_retro_v3
+    //   ?EXP=mentalizing_exp2_retro_v3&SKIP_INTRO=1&SKIP_TO_INTERACTION=warehouse_cleanup
+    //   &PARTNER_LEAVES=1 picks B's swap. The first warehouse_task is still the workshop.
+    //   ?EXP=mentalizing_exp2_retro_v3&SKIP_INTRO=1&SKIP_TO_PHASE=written_memory_page&CONDITION=boost
     // One warehouse call is one move. toy+box is the participant placing that toy.
     // Measurement preview (encoding seeded, not played). Set false, or open ?FULL=1, for the full session.
     // Lost-box arm: ?CONDITION=boost | neutral | cost (also on a full or decoration run).
@@ -152,6 +160,7 @@ let StimulusSettings = function () {
         mentalizing_exp1_retro: ["browser_check_and_full_screen_prompt", "consent", "single_sitting", "character_creation", "partner_introduction", "overview"],
         mentalizing_exp2_retro: ["browser_check_and_full_screen_prompt", "consent", "single_sitting", "character_creation", "partner_introduction", "overview"],
         mentalizing_exp2_retro_v2: ["browser_check_and_full_screen_prompt", "consent", "single_sitting", "character_creation", "partner_introduction", "overview"],
+        mentalizing_exp2_retro_v3: ["browser_check_and_full_screen_prompt", "consent", "single_sitting", "character_creation", "partner_introduction", "overview"],
     };
 
     // ----------------------------------------------------
@@ -205,6 +214,13 @@ let StimulusSettings = function () {
 
         // Same three Fennimals, with no sack. Warehouse toys stay covered.
         mentalizing_exp2_retro_v2: {
+            "A": { head: "A", region: "A", toy: "A" },
+            "B": { head: "B", region: "B", toy: "B" },
+            "C": { head: "C", region: "C", toy: "C" },
+        },
+
+        // Same three Fennimals as v2. The box is decorated between the two placements.
+        mentalizing_exp2_retro_v3: {
             "A": { head: "A", region: "A", toy: "A" },
             "B": { head: "B", region: "B", toy: "B" },
             "C": { head: "C", region: "C", toy: "C" },
@@ -374,7 +390,7 @@ let StimulusSettings = function () {
         // partner stays, then Fennimal B after the partner leaves. Direct trials
         // show the toy the Fennimal places. Indirect trials keep the "?" cover,
         // colored for that Fennimal, including when it comes back out of the box.
-        // One arm per participant. Live draw, equal weight: indirect-indirect | direct-indirect.
+        // One arm. Live: indirect-indirect only. The other arms are commented out.
         // Fennimal C does not touch the box.
         mentalizing_exp1_retro: [
 
@@ -429,6 +445,7 @@ let StimulusSettings = function () {
                         ]
                     },
                     */
+                    /*
                     // Screenshot arm. ?CONDITION=indirect-direct selects it. Participants are not drawn into it.
                     {
                         label: "indirect-direct",
@@ -439,6 +456,7 @@ let StimulusSettings = function () {
                             { interaction_type: "warehouse_cleanup", Fennimal: "B", box: "X", reveal_toy: true, partner_leaves_during_interaction: true }
                         ]
                     },
+                    */
                     {
                         label: "indirect-indirect",
                         weight: 1,
@@ -447,6 +465,7 @@ let StimulusSettings = function () {
                             { interaction_type: "warehouse_cleanup", Fennimal: "B", box: "X", mystery_note: RETRO_FAVORITE_TOY_NOTE, partner_leaves_during_interaction: true }
                         ]
                     },
+                    /*
                     {
                         label: "direct-indirect",
                         weight: 1,
@@ -455,6 +474,7 @@ let StimulusSettings = function () {
                             { interaction_type: "warehouse_cleanup", Fennimal: "B", box: "X", mystery_note: RETRO_FAVORITE_TOY_NOTE, partner_leaves_during_interaction: true }
                         ]
                     }
+                    */
                 ]
             },
 
@@ -733,6 +753,130 @@ let StimulusSettings = function () {
                     //{ label: "cost", Fennimal_finding_box: "B", target_box: "X" }
                 ],
                 partner_behavior: "active"
+            },
+
+            {
+                type: "partner_belief_individual_boxes",
+                include_practice_trial: true,
+                include_partner_knowledge_trial: true,
+                num_belief_blocks: 1,
+                include_reality_block_at_end: true,
+                include_empty_box_choice_alternative: true,
+                bonus_stars_per_correct_answer: 1,
+                questions: [
+                    { question_id: "belief_X", target_box: "X" }
+                ]
+            },
+
+            // Who placed a favorite toy first, who placed second, who decorated,
+            // then each Fennimal's favorite toy. Six questions, at most 6 stars.
+            {
+                type: "written_memory_page",
+                target_box: "X",
+                bonus_stars_per_correct: 1,
+                bonus_stars_per_dont_remember: 0.5,
+                bonus_stars_per_incorrect: 0,
+                memory_questions: [
+                    { kind: "placement_order", place: "first" },
+                    { kind: "placement_order", place: "second" },
+                    { kind: "box_decorator" },
+                    { kind: "favorite_toys" }
+                ]
+            },
+
+        ],
+
+        // Same days as mentalizing_exp2_retro_v2. The lost-box decoration sits
+        // between the two placements: Fennimal A's toy, then the decoration,
+        // then Fennimal B's toy. The partner stays for A's placement and for
+        // the decoration, sees B arrive, then leaves. The partner's belief
+        // stays A's toy. There is no sack.
+        mentalizing_exp2_retro_v3: [
+
+            {
+                type: "guided_tour",
+                interaction_type: ["photo_Fennimal"],
+                Fennimals_encountered: ["A", "B", "C"],
+                partner_behavior: "active",
+                include_Fennefinder: false,
+                hide_held_toy: true
+            },
+
+            {
+                type: "warehouse_task",
+                partner_behavior: "active",
+                ask_Fennimal: true,
+                ask_toy: true,
+                ask_box: false,
+                trial_subblocks: [
+                    {
+                        interaction_type: "broken_toy_workshop",
+                        toys: ["X", "Y", "Z"],
+                        include_charging_action: false
+                    }
+                ]
+            },
+
+            // Fennimal A's favorite toy goes into the box. The partner stays.
+            {
+                type: "warehouse_task",
+                partner_behavior: "active",
+                trial_subblocks: [
+                    { interaction_type: "warehouse_cleanup", Fennimal: "A", box: "X", mystery_note: RETRO_FAVORITE_TOY_NOTE }
+                ]
+            },
+
+            // The box is found, cleaned, and decorated before Fennimal B's toy.
+            // boost A, cost B. Neutral stays off. The partner watches. Decorations stay on the box.
+            {
+                type: "retrieve_lost_box",
+                n_trials_to_sample: 1,
+                randomization_id: "lost_box_manipulation",
+                include_decoration: true,
+                include_lost_found_tag: false,
+                box_locations: [
+                    { label: "boost", Fennimal_finding_box: "A", target_box: "X" },
+                    //{ label: "neutral", Fennimal_finding_box: "C", target_box: "X" },
+                    { label: "cost", Fennimal_finding_box: "B", target_box: "X" }
+                ],
+                partner_behavior: "active"
+            },
+
+            // Fennimal B's toy replaces the box. The partner sees B arrive, then leaves.
+            {
+                type: "warehouse_task",
+                partner_behavior: "active",
+                day_title: "cleaning day",
+                day_body:
+                    "Another Fennimal has come to store a favorite toy.",
+                trial_subblocks: [
+                    { interaction_type: "warehouse_cleanup", Fennimal: "B", box: "X", reveal_toy: true, partner_leaves_during_interaction: true }
+                ]
+            },
+
+            {
+                type: "postcard_task",
+                partner_behavior: "active",
+                skip_instructions: false,
+                include_full_sequence_at_start: false,
+                blocks: [
+                    {
+                        Fennimals: ["A", "B", "C"],
+                        force_replay_first: true,
+                        postcard_type: "A",
+                        optional_distractor_toys: ["X", "Y", "Z"],
+                        repair_toy_sticker: true,
+                        show_instructions_bubble: true
+                    },
+                    {
+                        Fennimals: ["A", "B", "C"],
+                        force_replay_first: true,
+                        postcard_type: "B",
+                        optional_distractor_toys: ["X", "Y", "Z"],
+                        repair_toy_sticker: false,
+                        show_instructions_bubble: false
+                    }
+                ]
             },
 
             {
@@ -1360,6 +1504,7 @@ let StimulusSettings = function () {
         mentalizing_exp1_retro: ["demographics_questionnaire"],
         mentalizing_exp2_retro: ["demographics_questionnaire"],
         mentalizing_exp2_retro_v2: ["demographics_questionnaire"],
+        mentalizing_exp2_retro_v3: ["demographics_questionnaire"],
     };
 
     const All_Allowed_Head_Lists = {};
@@ -1383,6 +1528,7 @@ let StimulusSettings = function () {
         mentalizing_exp1_retro: ["astro", "cupcake", "tube", "tv", "jackolantern", "elephant", "blockhead", "parrot"],
         mentalizing_exp2_retro: ["astro", "cupcake", "tube", "tv", "jackolantern", "elephant", "blockhead", "parrot"],
         mentalizing_exp2_retro_v2: ["astro", "cupcake", "tube", "tv", "jackolantern", "elephant", "blockhead", "parrot"],
+        mentalizing_exp2_retro_v3: ["astro", "cupcake", "tube", "tv", "jackolantern", "elephant", "blockhead", "parrot"],
     };
 
     const All_Allowed_Head_Groups_List = {};
@@ -1408,7 +1554,7 @@ let StimulusSettings = function () {
     if (!this.Experiment_Structure || !this.Fennimal_Dictionary) {
         throw new Error(
             'Unknown experiment code "' + this.Experiment_Code + '". ' +
-            'Live codes: test, semantic_learning_star, semantic_learning_kit, mentalizing_between_subjects, mentalizing_exp1, mentalizing_exp1_retro, mentalizing_exp2, mentalizing_exp2_retro, mentalizing_exp2_retro_v2. ' +
+            'Live codes: test, semantic_learning_star, semantic_learning_kit, mentalizing_between_subjects, mentalizing_exp1, mentalizing_exp1_retro, mentalizing_exp2, mentalizing_exp2_retro, mentalizing_exp2_retro_v2, mentalizing_exp2_retro_v3. ' +
             'Archived recipes are in archive/ (see archive/MANIFEST.md).'
         );
     }
